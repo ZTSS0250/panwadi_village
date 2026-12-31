@@ -1,5 +1,5 @@
 // Phone preview of PANWADI: THE HOMECOMING. Shows the Unity project's village, character and controls without Unity.
-import { PerspectiveCamera, WebGLRenderer } from 'three';
+import { Matrix4, PerspectiveCamera, WebGLRenderer } from 'three';
 import { FollowCamera } from './followCamera.js';
 import { FootShadows } from './footShadows.js';
 import { Hero } from './hero.js';
@@ -8,8 +8,9 @@ import { clamp } from './motion.js';
 import { Picture } from './picture.js';
 import { arrivalPoint, positionText, satelliteLink, streetViewLink } from './place.js';
 import { Player } from './player.js';
+import { Sounds } from './sounds.js';
 import { VillageMap } from './villageMap.js';
-import { World } from './world.js';
+import { getFile, World } from './world.js';
 
 const TitleSeconds = 3;
 const FadeSeconds = 1;
@@ -20,10 +21,11 @@ const SaveEverySeconds = 5;
 const SensitivityKey = 'look_sensitivity';
 const PositionKey = 'last_position';
 const RecoveredKey = 'recovered_at';
-// What a tap on the buttons for time and weather goes through.
+// What a tap on the buttons for time, weather and sound goes through.
 const Choices = {
   time: [['auto', 'Time: goes by'], ['morning', 'Time: morning'], ['day', 'Time: midday'], ['evening', 'Time: evening'], ['night', 'Time: night']],
-  weather: [['auto', 'Weather: changes'], ['clear', 'Weather: clear'], ['cloudy', 'Weather: cloudy'], ['rain', 'Weather: rain']]
+  weather: [['auto', 'Weather: changes'], ['clear', 'Weather: clear'], ['cloudy', 'Weather: cloudy'], ['rain', 'Weather: rain']],
+  sound: [['on', 'Sound: on'], ['off', 'Sound: off']]
 };
 // In the middle of the old village. The preview adds this short cut because the walk from the bus stop takes minutes.
 const AmongHouses = { x: 52, z: 3 };
@@ -40,7 +42,7 @@ class Game {
   lastFrame = 0;
   sinceSave = 0;
 
-  constructor(renderer, world, hero) {
+  constructor(renderer, world, hero, recordings) {
     this.renderer = renderer;
     renderer.shadowMap.enabled = true;
     this.world = world;
@@ -52,6 +54,8 @@ class Game {
     this.picture = new Picture(renderer, this.camera, world, afterCrash);
     this.map = new VillageMap(world.place, world.plan, world.outlines, world.satellite, world.solids, spot => this.travel(spot));
     this.footShadows = new FootShadows(hero, world.solids);
+    this.sounds = new Sounds(recordings, world);
+    this.footShadows.onStep = () => this.sounds.step(this.player.speed);
     world.scene.add(hero.root, hero.bag, this.footShadows.root);
 
     this.connectMenus();
@@ -70,11 +74,31 @@ class Game {
     for (let i = 0; i < 2; i++) {
       sun.castShadow = !sun.castShadow;
       this.draw(0);
+      this.showUnseen();
     }
 
     daylight.hour = hour;
     weather.rain = rain;
     this.draw(0);
+  }
+
+  /** Draws every kind of vehicle and person that is not in sight just now, but as small as a point. */
+  showUnseen() {
+    const { scene } = this.world, point = new Matrix4().makeScale(0, 0, 0), unseen = [];
+    scene.traverse(mesh => {
+      if (!mesh.visible && (mesh.isInstancedMesh || mesh.isPoints)) unseen.push(mesh);
+    });
+    for (const mesh of unseen) {
+      mesh.visible = true;
+      if (!mesh.isInstancedMesh) continue;
+      mesh.count = 1;
+      mesh.setMatrixAt(0, point);
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+
+    this.renderer.render(scene, this.camera);
+    for (const mesh of unseen) mesh.visible = false;
   }
 
   /** A button that goes on to the next choice with each tap. The choice is kept for the next start. */
@@ -118,6 +142,7 @@ class Game {
       world.weather.choose(choice);
       if (choice !== 'auto' || isTapped) world.weather.settle();
     });
+    this.connectChoice('sound', choice => this.sounds.switch(choice === 'on'));
 
     const slider = element('sensitivity');
     slider.min = MinSensitivity;
@@ -144,6 +169,8 @@ class Game {
     this.picture.restart();
     this.lastFrame = 0;
     this.renderer.setAnimationLoop(state === 'exploring' ? time => this.frame(time) : null);
+    if (state === 'exploring') this.sounds.play();
+    else this.sounds.rest();
     android?.setPlaying(state === 'exploring');
   }
 
@@ -198,6 +225,7 @@ class Game {
     this.follow.update(this.input.takeLook(), seconds);
     this.fadeTitle(seconds);
     this.draw(seconds);
+    this.sounds.update(seconds, this.player.position, this.follow.yaw);
     this.showClock();
 
     this.sinceSave += seconds;
@@ -294,9 +322,9 @@ async function start() {
       return value;
     });
   };
-  const [world, hero, licences] = await Promise.all([World.load(track), Hero.load(track), track(fetch('LICENSES.txt').then(answer => answer.text()))]);
+  const [world, hero, recordings, licences] = await Promise.all([World.load(track), Hero.load(track), Sounds.load(track, getFile), track(getFile('LICENSES.txt').then(answer => answer.text()))]);
   element('licences').textContent = licences;
-  const game = new Game(renderer, world, hero);
+  const game = new Game(renderer, world, hero, recordings);
   element('play').textContent = 'Explore the village';
   element('play').disabled = false;
   game.show('menu');

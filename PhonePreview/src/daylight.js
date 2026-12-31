@@ -11,7 +11,7 @@ export const Times = { morning: 7.75, day: 12, evening: 17.45, night: 21.5 };
 const Colours = ['light', 'above', 'below', 'haze', 'low', 'high', 'glow'];
 const Numbers = ['strength', 'clear', 'end', 'stars', 'lamps'];
 // The moon takes over once the sun is so far below the horizon, as the sine of the angle.
-const MoonTakesOver = -0.06;
+const MoonTakesOver = -0.157;
 // Lower light would stretch the shadows too far.
 const LowestLight = Math.sin(8 * Degrees);
 

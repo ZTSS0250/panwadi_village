@@ -1,5 +1,5 @@
 // Builds Panwadi-Preview-<version>.apk. Needs Node 22, JDK 17 or newer and Google Chrome, but not Unity or the Android SDK.
-// Usage: node build.mjs <work folder> [stage ...]      stages: tools, export, bake, page, apk (all of them if none is named)
+// Usage: node build.mjs <work folder> [stage ...]      stages: tools, export, bake, sounds, page, apk (all of them if none is named)
 // The work folder holds downloads and temporary files and can be deleted at any time.
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -31,7 +31,7 @@ const Downloads = {
 };
 const Icons = ['ui_ring.png', 'ui_run.png', 'ui_jump.png', 'ui_pause.png'];
 
-const all = { tools, export: exportVillage, bake, page, apk };
+const all = { tools, export: exportVillage, bake, sounds, page, apk };
 for (const name of stages.length ? stages : Object.keys(all)) await all[name]();
 
 async function tools() {
@@ -64,11 +64,17 @@ function bake() {
   run(process.execPath, [path.join(here, 'bake.mjs'), project, inWork('node_modules/three'), inWork('www'), work]);
 }
 
+/** Cuts the recordings, for the preview and for Unity. */
+function sounds() {
+  run(process.execPath, [path.join(here, 'sounds.mjs'), project, work]);
+}
+
 function page() {
   for (const name of Icons) fs.copyFileSync(path.join(project, 'Assets/Textures/UI', name), inWork('www', name));
   fs.copyFileSync(path.join(preview, 'src/index.html'), inWork('www/index.html'));
   fs.copyFileSync(path.join(preview, 'LICENSES.txt'), inWork('www/LICENSES.txt'));
-  for (const name of ['Settings/daylight.json', 'Models/Village/birds.json']) fs.copyFileSync(path.join(project, 'Assets', name), inWork('www', path.basename(name)));
+  for (const name of ['sounds.ogg', 'sounds.json']) fs.copyFileSync(inWork('sounds', name), inWork('www', name));
+  for (const name of ['Settings/daylight.json', 'Settings/soundscape.json', 'Models/Village/birds.json']) fs.copyFileSync(path.join(project, 'Assets', name), inWork('www', path.basename(name)));
   fs.writeFileSync(inWork('www/traffic.json'), JSON.stringify(JSON.parse(fs.readFileSync(path.join(project, 'Assets/Maps/panwadi_map.json'), 'utf8')).traffic));
   // Vehicles and people. Their pictures come from the stage "bake".
   for (const [folder, list, prefix] of [['Vehicles', 'vehicles', 'vehicle'], ['People', 'people', 'person']]) {

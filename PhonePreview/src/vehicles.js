@@ -1,7 +1,7 @@
 // Draws the vehicles: those that traffic.js moves, and those that are parked. Every kind is drawn at once, whatever number of it is in sight.
 // Their shapes come from Assets/Models/Vehicles of the Unity project, made by tools/vehicles.mjs.
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Frustum, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, Points, Quaternion, ShaderMaterial,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Frustum, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, Points, Quaternion, ShaderMaterial,
   Sphere, SRGBColorSpace, Vector3
 } from 'three';
 import { inAir } from './air.js';
@@ -85,7 +85,8 @@ class Fleet {
         const mesh = new InstancedMesh(geometry, material, (level ? MostFar : MostNear) * places.length);
         mesh.name = `${model.kind}_${name}_${level}`;
         mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-        if (!places[0]) mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(mesh.count * 3).fill(1), 3).setUsage(DynamicDrawUsage);
+        // White for wheels. Without it they would need a shader program of their own, and changing between the two takes time.
+        mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(mesh.count * 3).fill(1), 3).setUsage(DynamicDrawUsage);
         mesh.frustumCulled = false;
         mesh.receiveShadow = !level;
         mesh.castShadow = !level && !places[0];
@@ -197,6 +198,8 @@ export class Vehicles {
     for (const fleet of Object.values(this.fleets)) fleet.begin();
     this.shadows.begin();
     this.lights.begin(Math.max(night > LampsFrom ? 1 : 0, rain > 0.5 ? 0.5 : 0), night);
+    // The camera has just moved, and three.js would take that over only when it draws.
+    camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const vehicle of this.traffic.vehicles) {
       this.draw(vehicle, vehicle, camera, 'crew');
@@ -243,7 +246,8 @@ const garments = [0, 0];
 
 /** Paint and glass that mirror the sky a little. Each vehicle has its own paint. */
 function vehicleMaterial(map) {
-  return inAir(new MeshLambertMaterial({ map }), { kind: 'vehicles', wetting: 0.05, change(shader) {
+  // The bed of the pickup and the load of the trolley have faces on one side only.
+  return inAir(new MeshLambertMaterial({ map, shadowSide: DoubleSide }), { kind: 'vehicles', wetting: 0.05, change(shader) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 look;\nvarying vec3 vLook;')
       .replace('#include <color_vertex>', `#include <color_vertex>
@@ -326,8 +330,9 @@ uniform float halfHeight;
 varying vec3 vColour;
 void main() {
   vec4 spot = modelViewMatrix * vec4(position, 1.0);
-  gl_Position = projectionMatrix * spot;
   float away = max(0.5, -spot.z), wanted = size * projectionMatrix[1][1] * halfHeight / away;
+  // Closer to the eye than the skin they sit on, which would cover half of them. Their place in the picture stays the same.
+  gl_Position = projectionMatrix * vec4(spot.xyz * (1.0 - 0.2 / away), 1.0);
   gl_PointSize = clamp(wanted, 3.0, 160.0);
   vColour = colour * min(1.0, wanted / 3.0 + 0.35) * exp(-away / 420.0);
 }`,
@@ -351,7 +356,7 @@ void main() {
       fragmentShader: `uniform float strength;
 varying vec2 vSpot;
 void main() {
-  float wide = 0.35 + 0.65 * vSpot.y, light = smoothstep(wide, wide * 0.2, abs(vSpot.x)) * smoothstep(0.0, 0.16, vSpot.y) * pow(1.0 - vSpot.y, 1.4);
+  float wide = 0.35 + 0.65 * vSpot.y, light = smoothstep(wide, wide * 0.2, abs(vSpot.x)) * smoothstep(0.0, 0.16, vSpot.y) * pow(max(0.0, 1.0 - vSpot.y), 1.4);
   gl_FragColor = vec4(vec3(1.0, 0.9, 0.7) * (0.34 * strength * light), 1.0);
 }`
     }), 24);
@@ -372,20 +377,19 @@ void main() {
     if (!this.on && !isBraking) return;
     ahead.setFromMatrixColumn(matrix, 2);
     towardsEye.set(eye.x - matrix.elements[12], eye.y - matrix.elements[13], eye.z - matrix.elements[14]).normalize();
-    const facing = ahead.dot(towardsEye), isNarrow = shape.width < 1, [w, h, l] = [size[0] * 0.36, size[1], size[2] / 2];
-    const front = lamps ?? (isNarrow ? [[0, h * 0.74, l * 0.62]] : [[w, h * 0.42, l], [-w, h * 0.42, l]]), back = tails ?? (isNarrow ? [[0, h * 0.55, -l]] : [[w, h * 0.45, -l], [-w, h * 0.45, -l]]);
-    if (this.on && facing > 0.05) for (const lamp of front) this.dot(matrix, lamp, Math.min(1, facing * 1.6) * this.on, 1, 0.92, 0.74, 1.3);
+    const facing = ahead.dot(towardsEye), isNarrow = shape.width < 1;
+    if (this.on && facing > 0.05) for (const lamp of lamps) this.dot(matrix, lamp, Math.min(1, facing * 1.6) * this.on, 1, 0.92, 0.74, 1.3);
     const red = Math.max(this.on * 0.4, isBraking ? 0.8 : 0);
-    if (facing < -0.05 && red) for (const lamp of back) this.dot(matrix, lamp, Math.min(1, -facing * 1.6) * red, 1, 0.09, 0.05, 0.75);
+    if (facing < -0.05 && red) for (const lamp of tails) this.dot(matrix, lamp, Math.min(1, -facing * 1.6) * red, 1, 0.09, 0.05, 0.75);
     if (this.night > LampsFrom && away < LightReach && this.cones.count < this.cones.instanceMatrix.count) {
-      wheel.makeScale(isNarrow ? 1.8 : 2.8, 1, isNarrow ? 11 : 17).setPosition(0, 0.06, l * 0.9);
+      wheel.makeScale(isNarrow ? 1.8 : 2.8, 1, isNarrow ? 11 : 17).setPosition(0, 0.06, size[2] * 0.45);
       this.cones.setMatrixAt(this.cones.count++, wheel.premultiply(matrix));
     }
   }
 
   dot(matrix, [x, y, z], strength, r, g, b, size) {
     if (this.count >= this.sizes.count) return;
-    place.set(x, y, z + 0.06).applyMatrix4(matrix);
+    place.set(x, y, z).applyMatrix4(matrix);
     this.places.setXYZ(this.count, place.x, place.y, place.z);
     this.colours.setXYZ(this.count, r * strength, g * strength, b * strength);
     this.sizes.setX(this.count++, size);

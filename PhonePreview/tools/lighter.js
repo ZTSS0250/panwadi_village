@@ -102,6 +102,30 @@ export function simplify(whole, goal, level) {
   return { ...whole, indices };
 }
 
+/** Gives each triangle its own light direction. Those of the full shape do not fit a very simple one: it would get dark patches. */
+export function facets({ positions, uvs, looks, indices }) {
+  const known = new Map(), shape = { positions: [], normals: [], uvs: [], looks: [], indices: [] };
+  for (let i = 0; i < indices.length; i += 3) {
+    const corners = [...indices.subarray(i, i + 3)], [a, b, c] = corners.map(j => positions.subarray(j * 3, j * 3 + 3));
+    const [e, f] = [b, c].map(p => [p[0] - a[0], p[1] - a[1], p[2] - a[2]]), across = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], size = Math.hypot(...across);
+    if (size < 1e-7) continue;
+    const normal = across.map(v => v / size), direction = normal.map(v => Math.round(v * 127)).join();
+    for (const j of corners) {
+      // Triangles in one plane share their corners.
+      const key = `${j},${direction}`;
+      if (!known.has(key)) {
+        known.set(key, known.size);
+        shape.positions.push(...positions.subarray(j * 3, j * 3 + 3));
+        shape.normals.push(...normal);
+        shape.uvs.push(uvs[j * 2], uvs[j * 2 + 1]);
+        shape.looks.push(looks[j]);
+      }
+      shape.indices.push(known.get(key));
+    }
+  }
+  return { ...shape, positions: new Float32Array(shape.positions), normals: new Float32Array(shape.normals), uvs: new Float32Array(shape.uvs), indices: new Uint32Array(shape.indices) };
+}
+
 /** Only the corners that are still in use. Returns the numbers for the header. */
 export function pack({ positions, normals, uvs, looks, bones, weights, indices }, arrays) {
   const order = new Map(), used = Uint16Array.from(indices, i => {

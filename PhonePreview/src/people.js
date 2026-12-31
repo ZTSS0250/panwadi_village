@@ -82,7 +82,7 @@ class Crowd {
       for (const [attribute, size] of [['moment', 4], ['first', 3], ['second', 3]]) geometry.setAttribute(attribute, new InstancedBufferAttribute(new Float32Array(most * size), size).setUsage(DynamicDrawUsage));
       mesh.frustumCulled = false;
       mesh.receiveShadow = !level;
-      mesh.castShadow = !level;
+      mesh.castShadow = true;
       mesh.customDepthMaterial = shadow;
       mesh.count = 0;
       mesh.visible = false;
@@ -160,9 +160,10 @@ const moment = [0, 0, 0];
 export class People {
   /** @param track wraps each promise to show progress */
   static async load(track, getFile, loadTexture) {
-    const names = await (await getFile('people.json')).json(), buffer = async name => (await getFile(name)).arrayBuffer();
-    const [movements, ...files] = await Promise.all([track(buffer('movements.bin')), ...names.map(name => track(Promise.all([buffer(`person_${name}.bin`), loadTexture(`person_${name}`)])))]);
-    return { movements: readMovements(movements), figures: files.map(([file, map]) => ({ ...readFigure(file), map })) };
+    // So far only riders are shown: no children, and nobody who walks. Their postures are in their own files.
+    const names = (await (await getFile('people.json')).json()).filter(name => !/^(boy|girl)/.test(name)), buffer = async name => (await getFile(name)).arrayBuffer();
+    const files = await Promise.all(names.map(name => track(Promise.all([buffer(`person_${name}.bin`), loadTexture(`person_${name}`)]))));
+    return { movements: [], figures: files.map(([file, map]) => ({ ...readFigure(file), map })) };
   }
 
   constructor(scene, { movements, figures }) {

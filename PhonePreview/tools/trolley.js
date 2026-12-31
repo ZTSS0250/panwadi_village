@@ -98,16 +98,16 @@ export function buildTrolley() {
       const [a, b] = [i, i + 1].map(k => (k * 2 * Math.PI) / steps);
       for (let k = 0; k + 1 < outline.length; k++) {
         const [p, q] = [outline[k], outline[k + 1]];
-        face([at(p[0], p[1], a), at(q[0], q[1], a), at(q[0], q[1], b), at(p[0], p[1], b)], [[i / steps, k / 7], [i / steps, (k + 1) / 7], [(i + 1) / steps, (k + 1) / 7], [(i + 1) / steps, k / 7]], 'tyre', node, [towards(facing[k], a), towards(facing[k + 1], a), towards(facing[k + 1], b), towards(facing[k], b)]);
+        face([at(p[0], p[1], a), at(p[0], p[1], b), at(q[0], q[1], b), at(q[0], q[1], a)], [[i / steps, k / 7], [(i + 1) / steps, k / 7], [(i + 1) / steps, (k + 1) / 7], [i / steps, (k + 1) / 7]], 'tyre', node, [towards(facing[k], a), towards(facing[k], b), towards(facing[k + 1], b), towards(facing[k + 1], a)]);
       }
       // The rim: a dish towards the outside, closed on the inside.
       const out = side, uv = [[0, 0], [0, 1], [1, 1], [1, 0]], dish = [[out * half * 0.8, 0.27], [out * half * 0.35, 0.24], [out * half * 0.1, 0.13], [out * half * 0.55, 0.1], [out * half * 0.6, 0]];
       for (let k = 0; k + 1 < dish.length; k++) {
         const [p, q] = [dish[k], dish[k + 1]], ring = [at(p[0], p[1], a), at(q[0], q[1], a), at(q[0], q[1], b), at(p[0], p[1], b)];
-        face(side > 0 ? ring : [...ring].reverse(), uv, k === 2 ? 'bolt' : 'rim', node);
+        face(side > 0 ? [...ring].reverse() : ring, uv, k === 2 ? 'bolt' : 'rim', node);
       }
       const back = [at(-out * half * 0.6, 0.29, a), at(-out * half * 0.6, 0, a), at(-out * half * 0.6, 0.29, b)];
-      face(side > 0 ? [back[0], back[2], back[1]] : back, uv.slice(0, 3), 'bolt', node);
+      face(side > 0 ? back : [back[0], back[2], back[1]], uv.slice(0, 3), 'bolt', node);
     }
   }
 

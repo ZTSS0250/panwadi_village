@@ -6,6 +6,10 @@ const Length = 0.52;
 const Darkest = 0.6;
 // Metres that a shoe is above the ground when its spot has gone.
 const Gone = 0.14;
+// A shoe that comes down on its heel from this height makes a step. In between the toes nearly touch the ground too, that is none.
+const Lifted = 0.02;
+// Only a jump lifts it so high.
+const Jumped = 0.25;
 // Heights of the two bones above the sole of a standing shoe.
 const Ankle = 0.1;
 const Toes = 0.04;
@@ -23,6 +27,8 @@ export class FootShadows {
   across = new Vector3();
   along = new Vector3();
   up = new Vector3();
+  /** Called whenever a shoe touches the ground. */
+  onStep = () => {};
 
   constructor(hero, solids) {
     this.solids = solids;
@@ -43,7 +49,13 @@ export class FootShadows {
       foot.toes.getWorldPosition(toes);
       const x = (ankle.x + toes.x) / 2, z = (ankle.z + toes.z) / 2;
       const ground = (forward, right) => this.solids.floor(x + east * forward - south * right, z + south * forward + east * right, position.y + StepHeight, 0.01);
-      const middle = ground(0, 0), lift = Math.min(ankle.y - Ankle, toes.y - Toes) - middle;
+      const middle = ground(0, 0), heel = ankle.y - Ankle - middle, lift = Math.min(heel, toes.y - Toes - middle);
+      if (lift > Jumped || (lift > Lifted && lift === heel)) foot.isComing = true;
+      else if (foot.isComing && lift < 0) {
+        foot.isComing = false;
+        this.onStep();
+      }
+
       foot.spot.material.opacity = Darkest * Math.max(0, Math.min(1, 1 - lift / Gone));
       foot.spot.visible = foot.spot.material.opacity > 0;
       if (!foot.spot.visible) continue;

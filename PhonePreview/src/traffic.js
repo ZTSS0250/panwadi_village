@@ -14,15 +14,20 @@ const FastLane = 1.25; // times the usual speed
 const LaneWidth = 3.6;
 const RoomEvery = 4; // metres for which there is one number in "room"
 const HighwayLimit = 15; // where one drives faster than this there is a second lane
-const OvertakingRoom = 260; // metres; nobody begins to overtake closer than this to the end of the highway or to the own stop
+const OvertakingRoom = 260; // metres; nobody begins to overtake closer than this to the own exit from the highway or to the own stop
+const MissedStop = 40; // metres; who still drives in the fast lane so close to the own stop goes on without stopping
+const DropBack = 3; // metres per second slower than those beside it, to get back behind them before the exit or the stop
 
 // A comfortable driver.
 const Braking = 1.5;
 const HardestBraking = 8;
 const TimeGap = 1.1;
 const StandingGap = 1.4;
+const SlowDown = 4; // seconds that it takes to become as slow as somebody in the other lane
 const SidewaysPull = 2; // metres per second squared in a bend
 const SidewaysShare = 0.2; // metres that one can move over for each metre driven
+const SidewaysSpeed = 1.5; // metres per second, never faster than this
+const SidewaysPush = 2.5; // metres per second squared
 const ThinkEvery = 0.12; // seconds
 const ThinkFarAway = 0.24; // for those further from the player than this:
 const FarAway = 350;
@@ -32,10 +37,14 @@ const Farthest = 60; // nobody looks further ahead than this
 const Margin = 0.22; // between two vehicles that pass each other
 const PersonMargin = 0.5;
 const Patience = 6; // seconds until a driver squeezes past another vehicle
+const Creeping = 1.2; // metres per second, while it squeezes past
+const FreeAgain = 2; // metres per second; who drives as fast as this has come out of the crowd
 const HornAfter = 1.3;
 const HornAgain = [5, 9];
 const GiveUpAfter = 50; // seconds; then a vehicle that hangs somewhere vanishes when nobody is near
-const NearPlayer = 90;
+const NearPlayer = 200; // metres
+const MostVehicles = 90; // when somebody blocks the road for a long time
+const SameLevel = 2.5; // metres; whoever stands so far below a bridge is not on the road
 
 /** The line of one route with a sample every metre. */
 class Route {
@@ -64,6 +73,9 @@ class Route {
     /** Heights of the road in the middle and how much it rises to the left, filled in where somebody drives. */
     this.y = new Float32Array(xs.length).fill(NaN);
     this.tilt = new Float32Array(xs.length);
+    /** Where it leaves the highway for a smaller road. */
+    this.exit = this.limits.findIndex((limit, i) => limit <= HighwayLimit && this.limits[i - 1] > HighwayLimit);
+    if (this.exit < 0) this.exit = Infinity;
     this.speeds = this.slowInBends(rest.isFast ? FastLane : 1);
     this.waits = waits;
   }
@@ -144,7 +156,7 @@ class Route {
 
 const spot = { x: 0, z: 0, dx: 0, dz: 0, at: 0, side: 0, tilt: 0 };
 const found = { at: 0, side: 0 };
-const nearest = { gap: Infinity, speed: 0, byPerson: false, isPersonNear: false };
+const nearest = { gap: Infinity, speed: 0, byPerson: false, isPersonNear: false, isTight: false };
 const rearAxle = { x: 0, z: 0, dx: 0, dz: 0, tilt: 0 };
 const frontAxle = { x: 0, z: 0, dx: 0, dz: 0, tilt: 0 };
 
@@ -161,14 +173,17 @@ class Vehicle {
   acceleration = 0;
   thinkIn = 0;
   standing = 0;
+  /** Seconds of standing since it last drove freely. Creeping on for a few centimetres does not count. */
+  stuck = 0;
   hornIn = 0;
   blocked = 0;
   nextWait = 0;
   /** Narrow places it is in: [{ zone, to }]. */
   zones = [];
-  joined = -1;
   halted = false;
   haltFor = 0;
+  /** How fast those drive in the own lane that keep it from coming back before its exit or its stop. */
+  beside = Infinity;
   rolled = 0;
   steering = 0;
   lean = 0;
@@ -220,10 +235,12 @@ class Vehicle {
     this.at += travelled;
     this.rolled += travelled;
     this.standing = this.speed < 0.15 ? this.standing + seconds : 0;
+    if (this.speed < 0.15) this.stuck += seconds;
+    else if (this.speed > FreeAgain) this.stuck = 0;
 
     // Moves over sideways only while it drives.
-    const wanted = clamp((this.aim - this.sideways) * 0.9, -1, 1) * Math.min(1.5, this.speed * SidewaysShare);
-    this.drift += clamp(wanted - this.drift, -2.5 * seconds, 2.5 * seconds);
+    const wanted = clamp((this.aim - this.sideways) * 0.9, -1, 1) * Math.min(SidewaysSpeed, this.speed * SidewaysShare);
+    this.drift += clamp(wanted - this.drift, -SidewaysPush * seconds, SidewaysPush * seconds);
     if (this.speed < 0.1) this.drift = 0;
     this.sideways += this.drift * seconds;
     this.nod += (clamp(this.acceleration, -4, 2) * 0.011 - this.nod) * Math.min(1, seconds * 5);
@@ -243,7 +260,7 @@ class Vehicle {
     this.y = low + ((high - low) * shape.middle) / shape.axles + this.sideways * rearAxle.tilt;
     this.pitch = Math.atan2(high - low, shape.axles) + this.nod;
     this.roll = Math.atan((rearAxle.tilt + frontAxle.tilt) / 2);
-    this.steering = clamp(angleBetween(heading, Math.atan2(frontAxle.dx, -frontAxle.dz)) * 1.6 + slant, -0.6, 0.6);
+    this.steering = clamp((angleBetween(heading, Math.atan2(frontAxle.dx, -frontAxle.dz)) - slant) * 1.6, -0.6, 0.6);
     // Two-wheelers lean into the bend.
     const leaning = shape.width < 1 && seconds ? clamp(Math.atan((this.speed * turned) / seconds / 9.81), -0.5, 0.5) : 0;
     this.lean += (leaning - this.lean) * Math.min(1, seconds * 4);
@@ -251,6 +268,7 @@ class Vehicle {
 
     const { trolley } = this;
     if (!trolley) return;
+    trolley.rolled = this.rolled;
     const pull = trolley.shape.pull, axle = this.trolleyAxle, hitchX = rearAxle.x - (dx / length) * shape.hitch, hitchZ = rearAxle.z - (dz / length) * shape.hitch;
     route.place(axle, this.sideways, frontAxle);
     const ground = route.height(axle, frontAxle), tx = hitchX - frontAxle.x, tz = hitchZ - frontAxle.z, far = Math.hypot(tx, tz) || 1;
@@ -277,8 +295,8 @@ function circlesOf({ x, z, heading }, { width, back, front, middle }, circles) {
 
 export class Traffic {
   vehicles = [];
-  /** People and animals on the road: [{ x, z, radius }]. The first one is the player. */
-  walkers = [{ x: Infinity, z: Infinity, radius: 0.35 }];
+  /** People and animals on the road: [{ x, y, z, radius }]. The first one is the player. */
+  walkers = [{ x: Infinity, y: 0, z: Infinity, radius: 0.35 }];
   /** The vehicles around the one that is thinking. */
   near = [];
   /** Called with a vehicle that sounds its horn. */
@@ -345,7 +363,7 @@ export class Traffic {
 
   /** @param night 0 by day, 1 at night, when fewer people are on the road */
   update(seconds, player, night = 0) {
-    Object.assign(this.walkers[0], { x: player.x, z: player.z });
+    Object.assign(this.walkers[0], { x: player.x, y: player.y, z: player.z });
     for (const route of this.routes) this.spawn(route, seconds, player, night);
     for (const vehicle of this.vehicles) {
       vehicle.thinkIn -= seconds;
@@ -359,9 +377,10 @@ export class Traffic {
     }
 
     for (let i = this.vehicles.length - 1; i >= 0; i--) {
-      const vehicle = this.vehicles[i], hangs = vehicle.standing > GiveUpAfter && vehicle.haltFor <= 0 && !vehicle.byPerson && distanceBetween(vehicle, player) > NearPlayer;
+      const vehicle = this.vehicles[i], hangs = vehicle.stuck > GiveUpAfter && vehicle.haltFor <= 0 && !vehicle.byPerson && distanceBetween(vehicle, player) > NearPlayer;
       if (hangs) this.troubles.gaveUp++;
-      if (hangs || vehicle.rear > vehicle.route.length) this.vehicles.splice(i, 1);
+      // Behind the end of the map they drive on, until they are far from him.
+      if (hangs || vehicle.rear > vehicle.route.length + (distanceBetween(vehicle, player) < 400 ? 300 : 0)) this.vehicles.splice(i, 1);
     }
   }
 
@@ -370,7 +389,7 @@ export class Traffic {
     if (route.spawnIn > 0) return;
     // Nobody sees where they come from.
     const isSeen = Math.hypot(route.x[0] - player.x, route.z[0] - player.z) < 130, vehicle = this.create(route, 0);
-    if (isSeen || this.isTaken(vehicle, 9)) {
+    if (isSeen || this.vehicles.length >= MostVehicles || this.isTaken(vehicle, 9)) {
       route.spawnIn = 2;
       return;
     }
@@ -397,8 +416,12 @@ export class Traffic {
     this.halt(vehicle, stopAt);
     this.passOthers(vehicle, look);
 
+    if (vehicle.beside < Infinity) wanted = Math.min(wanted, Math.max(3, vehicle.beside - DropBack));
+    // Nobody turns off across the lane beside it.
+    if (vehicle.aim < -1) stopAt(route.exit);
     const ahead = this.lookAhead(vehicle, look);
     if (ahead.gap < gap) [gap, slowest] = [ahead.gap, ahead.speed];
+    if (ahead.isTight) wanted = Math.min(wanted, Creeping);
     if (ahead.isPersonNear) wanted = Math.min(wanted, route.isHighway(vehicle.at) ? 10 : 3.6);
     vehicle.byPerson = ahead.byPerson && ahead.gap < 4;
     vehicle.blocked = vehicle.byPerson && speed < 1.2 ? vehicle.blocked + ThinkEvery : 0;
@@ -436,9 +459,11 @@ export class Traffic {
     }
   }
 
-  mayEnter(vehicle, { zone, to }) {
+  mayEnter(vehicle, { zone, from, to }) {
     const { route } = vehicle, conflicts = this.conflicts[zone];
     let room = route.roomUntil[vehicle.nextWait] - to - vehicle.length - 1.6;
+    // One after the other: a quick one may not book the place while a slow one in front of it still waits.
+    for (const other of this.near) if (isInFront(other, zone, vehicle, from)) return false;
     for (const other of this.vehicles) {
       if (other === vehicle) continue;
       const isAgainst = conflicts.has(route.index * 1000 + other.route.index);
@@ -448,7 +473,10 @@ export class Traffic {
 
       // The same way, in it or right behind it: needs room there too.
       const passed = other.route.waits.findIndex(held => held.zone === zone);
-      if (passed >= 0 && other.nextWait === passed + 1 && other.rear < other.route.roomUntil[passed]) room -= other.length + 1.6;
+      if (passed < 0 || other.nextWait !== passed + 1 || other.rear >= other.route.roomUntil[passed]) continue;
+      // Who came out of a side road in front of somebody goes first after all.
+      if (from - vehicle.front < other.route.waits[passed].from - other.front && other.front < other.route.waits[passed].from) continue;
+      room -= other.length + 1.6;
     }
     return room >= 0;
   }
@@ -465,6 +493,11 @@ export class Traffic {
   halt(vehicle, stopAt) {
     const { route } = vehicle;
     if (vehicle.halted || !(route.halt > 0)) return;
+    if (vehicle.aim < -1 && route.halt - vehicle.front < MissedStop) {
+      vehicle.halted = true;
+      return;
+    }
+
     if (route.halt - vehicle.front < 60) stopAt(route.halt);
     if (vehicle.haltFor > 0 && vehicle.haltFor <= ThinkEvery * 2) vehicle.halted = true;
     else if (vehicle.haltFor <= 0 && vehicle.speed < 0.1 && Math.abs(route.halt - vehicle.front) < 2.5) vehicle.haltFor = route.haltSeconds;
@@ -478,9 +511,10 @@ export class Traffic {
       return;
     }
 
-    const isHighway = route.isHighway(at) && route.isHighway(at + 40) && !route.isFast;
+    const isHighway = route.isHighway(at) && !route.isFast, goal = Math.min(route.exit, route.halt > 0 && !vehicle.halted ? route.halt : Infinity), isNearGoal = goal - front < OvertakingRoom;
     let aim = 0, isMeeting = vehicle.isWaiting === true, isSlowAhead = false;
     vehicle.isWaiting = false;
+    vehicle.beside = Infinity;
     for (const other of this.near) {
       const isSameWay = Math.cos(other.heading - vehicle.heading) > 0;
       if (!isSameWay && other.route.index !== route.index && distanceBetween(other, vehicle) < 32 && !route.isHighway(at)) isMeeting = true;
@@ -495,40 +529,57 @@ export class Traffic {
     if (isHighway) {
       const isOut = vehicle.aim < -1;
       if (isSlowAhead || isOut) {
-        // Out into the fast lane if it is free, and back again as soon as there is room.
-        const isFree = (side, behind, before) => !this.near.some(other => {
-          const back = behind + Math.max(0, other.speed - speed) * 3.5, circles = other.trolley ? [...other.circles, ...other.trolley.circles] : other.circles;
-          for (let i = 0; i < circles.length; i += 2) if (route.find(circles[i], circles[i + 1], vehicle.rear - back, front + before, found) && Math.abs(found.side - side) < 1.7) return true;
+        // Out into the fast lane if it is free and nobody else is about to go there, and back again as soon as there is room. A slow vehicle needs longer to change over.
+        const seconds = clamp(11 - speed * 0.6, 4, 8), isFree = (side, behind, before) => !this.near.some(other => {
+          const back = behind + Math.max(0, other.speed - speed) * seconds, ahead = before + Math.max(0, speed - other.speed) * SlowDown, turn = turnOf(other, vehicle), circles = other.trolley ? [...other.circles, ...other.trolley.circles] : other.circles;
+          for (let i = 0; i < circles.length; i += 2) if (route.find(circles[i], circles[i + 1], vehicle.rear - back, front + ahead, found) && Math.min(Math.abs(found.side - side), Math.abs(found.side + turn - side)) < 1.7) return true;
           return false;
         });
-        if (isOut) aim = !isSlowAhead && isFree(0, 5, 8) ? 0 : -LaneWidth;
-        else if (route.isHighway(at + OvertakingRoom) && !(route.halt > 0 && !vehicle.halted && route.halt - front < OvertakingRoom) && isFree(-LaneWidth, 9, 14)) aim = -LaneWidth;
+        if (isOut) aim = (!isSlowAhead || isNearGoal) && isFree(0, 5, 8) ? 0 : -LaneWidth;
+        // Who has just come from a village road cannot see yet who follows on the highway.
+        else if (route.isHighway(at - Neighbours) && !isNearGoal && isFree(-LaneWidth, 9, 14)) aim = -LaneWidth;
+        if (aim < -1 && isNearGoal) vehicle.beside = this.speedBeside(vehicle);
       }
     }
     vehicle.aim = aim;
   }
 
-  /** The nearest thing on the way: how far, how fast it moves along, and whether it is a person. */
+  /** Speed of the slowest vehicle in the own lane beside one that overtakes. */
+  speedBeside(vehicle) {
+    let slowest = Infinity;
+    for (const { x, z, speed, length } of this.near) {
+      if (vehicle.route.find(x, z, vehicle.rear - 8 - length / 2, vehicle.front + 8 + length / 2, found) && Math.abs(found.side) < 1.7) slowest = Math.min(slowest, speed);
+    }
+    return slowest;
+  }
+
+  /** The nearest thing on the way: how far, how fast it moves along, whether it is a person, and whether it is tight beside others. */
   lookAhead(vehicle, look) {
-    const { route, front, halfWidth, sideways } = vehicle, moving = vehicle.aim - sideways;
+    const { route, front, halfWidth, sideways, speed, length } = vehicle, moving = vehicle.aim - sideways;
     nearest.gap = Infinity;
     nearest.speed = 0;
-    nearest.byPerson = nearest.isPersonNear = false;
-    // Where it will be sideways after so many metres.
-    const sideAt = metres => sideways + clamp(moving, -SidewaysShare * metres, SidewaysShare * metres);
+    nearest.byPerson = nearest.isPersonNear = nearest.isTight = false;
+    // Where it will be sideways after so many metres. It takes a moment until it moves over at full speed.
+    const pace = Math.min(SidewaysSpeed, speed * SidewaysShare), share = pace / Math.max(0.1, speed), late = (speed * Math.abs(Math.sign(moving) * pace - vehicle.drift)) / SidewaysPush / 2;
+    const sideAt = metres => {
+      const most = Math.max(0, metres - late) * share;
+      return sideways + clamp(moving, -most, most);
+    };
     // After a while of standing in front of each other somebody has to squeeze past.
-    const margin = vehicle.standing > Patience ? Margin - Math.min(0.7, (vehicle.standing - Patience) * 0.12) : Margin;
-    let squeezes = false;
+    const margin = vehicle.stuck > Patience ? Margin - Math.min(0.7, (vehicle.stuck - Patience) * 0.12) : Margin;
     for (const other of this.near) {
       if (distanceBetween(other, vehicle) > look + 16) continue;
-      const along = Math.max(0, other.speed * Math.cos(other.heading - vehicle.heading));
+      const along = Math.max(0, other.speed * Math.cos(other.heading - vehicle.heading)), turn = clamp(turnOf(other, vehicle), -1.2, 1.2);
       for (let part = other; part; part = part === other ? other.trolley : null) {
         const radius = part.shape.width / 2, { circles } = part;
         for (let i = 0; i < circles.length; i += 2) {
           if (!route.find(circles[i], circles[i + 1], front - radius, front + look, found)) continue;
-          const gap = found.at - radius - front, away = Math.abs(found.side - (gap > 0 ? sideAt(gap + 1) : sideways)) - halfWidth - radius;
-          if (away > margin) continue;
-          if (margin < Margin) squeezes = true;
+          const gap = found.at - radius - front, side = found.side - (gap > 0 ? sideAt(gap + 1) : sideways), away = Math.min(Math.abs(side), gap > 0 ? Math.abs(side + turn) : Infinity) - halfWidth - radius;
+          if (away > Margin) continue;
+          if (away > margin) {
+            nearest.isTight = true;
+            continue;
+          }
           // Side by side already: whoever is further ahead goes on.
           if (gap >= nearest.gap || (gap < -0.3 && other.id > vehicle.id)) continue;
           nearest.gap = Math.max(0, gap);
@@ -536,12 +587,16 @@ export class Traffic {
         }
       }
     }
-    if (squeezes && vehicle.standing > 0 && vehicle.standing - Patience < ThinkEvery) this.troubles.squeezed++;
+    if (nearest.isTight && !vehicle.squeezes) this.troubles.squeezed++;
+    vehicle.squeezes = nearest.isTight;
 
-    for (const { x, z, radius } of this.walkers) {
+    for (const { x, y, z, radius } of this.walkers) {
       if (Math.abs(x - vehicle.x) > look + 8 || Math.abs(z - vehicle.z) > look + 8 || !route.find(x, z, front - 0.4, front + look, found)) continue;
-      const gap = found.at - radius - front - 0.8, beside = Math.abs(found.side - sideAt(Math.max(0, gap))) - halfWidth - radius;
-      if (beside < 1) nearest.isPersonNear = true;
+      // While it moves over, its back passes them elsewhere than its front.
+      const gap = found.at - radius - front - 0.8, first = sideAt(Math.max(0, gap)), last = sideAt(Math.max(0, gap) + length + radius * 2);
+      const beside = Math.max(0, Math.min(first, last) - found.side, found.side - Math.max(first, last)) - halfWidth - radius;
+      if (beside >= 1 || Math.abs(route.height(found.at, spot) - y) > SameLevel) continue;
+      nearest.isPersonNear = true;
       if (beside >= PersonMargin || gap >= nearest.gap) continue;
       nearest.gap = Math.max(0, gap);
       nearest.speed = 0;
@@ -549,6 +604,17 @@ export class Traffic {
     }
     return nearest;
   }
+}
+
+/** Whether another vehicle is on the last metres to a narrow place in front of this one and has not been let in yet. */
+function isInFront(other, zone, vehicle, from) {
+  const wait = other.route.waits[other.nextWait];
+  return wait?.zone === zone && Math.cos(other.heading - vehicle.heading) > 0 && vehicle.route.find(other.x, other.z, vehicle.front, from + 1, found) && Math.abs(found.side) < 1.5;
+}
+
+/** How far another vehicle that goes the same way is about to move over, positive to the left. */
+function turnOf(other, vehicle) {
+  return Math.cos(other.heading - vehicle.heading) > 0.7 ? other.aim - other.sideways : 0;
 }
 
 /** One of several things with a "share". `dice` is a number from 0 to 1. */

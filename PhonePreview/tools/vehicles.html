@@ -5,7 +5,8 @@
 <script type="module">
 import { Color, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { boxOf, encode, indexed, pack, ready, rounded, shadeOf, simplify } from './lighter.js';
+import { boxOf, encode, facets, indexed, pack, ready, rounded, shadeOf, simplify } from './lighter.js';
+import { repaint } from './repaint.js';
 import { buildTrolley } from './trolley.js';
 
 const Margin = 4; // pixels around each material in the picture that repeat its edge
@@ -30,7 +31,7 @@ async function convert(vehicle) {
   // One dark and one light spot of the picture for the simple wheels in the distance.
   const wheel = parts.find(({ places }) => places);
   for (const [name, share] of [['tyre', 0.9], ['rim', 0.45]]) materials.set(`plain ${name}`, { name: `plain ${name}`, map: null, colour: averageColour(wheel, materials, share), gloss: 0.05, tint: false, hue: null, light: 1, cell: null });
-  const { canvas, cells } = drawAtlas(materials, triangles, vehicle.picture ?? 512);
+  const { canvas, cells } = drawAtlas(materials, triangles, vehicle.picture ?? 512), picture = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
   const shades = shadeOf(renderer, triangles);
   const describe = (triangle, k) => {
     const { gloss, shine } = materials.get(triangle.material), { isPainted } = triangle;
@@ -40,7 +41,8 @@ async function convert(vehicle) {
   for (const { name, list, places, radius, width } of parts) {
     const centre = places?.[0] ?? [0, 0, 0], whole = indexed(list, describe, centre), isWheel = Boolean(places);
     const goals = (vehicle.triangles ?? {})[isWheel ? 'wheel' : 'body'] ?? (isWheel ? [420, 60] : [5200, 700]);
-    const levels = goals.map((goal, level) => pack(level && isWheel ? disc(radius, width, cells) : simplify(whole, goal, level), arrays));
+    const shapes = goals.map((goal, level) => (level && isWheel ? disc(radius, width, cells) : simplify(whole, goal, level)));
+    const levels = shapes.map((shape, level) => pack(!level ? shape : isWheel ? facets(shape) : repaint(facets(shape), shapes[0], picture), arrays));
     header.parts.push({ name, ...(isWheel && { radius, places: places.map(rounded) }), levels });
     console.log(`${vehicle.kind} ${name}: ${list.length} -> ${levels.map(level => level.indices / 3).join(' / ')} triangles${isWheel ? `, radius ${radius.toFixed(2)} m, at ${places.map(p => rounded(p).join(' ')).join(' | ')}` : ''}`);
   }
@@ -320,9 +322,9 @@ function disc(radius, width, cells) {
   };
   for (let k = 0; k < steps; k++) {
     const [a, b, c, d] = [corner(-half, 1, k, 0), corner(half, 1, k, 0), corner(half, 1, k + 1, 0), corner(-half, 1, k + 1, 0)];
-    indices.push(a, b, c, a, c, d);
+    indices.push(a, c, b, a, d, c);
     const out = [1, 0, 0], [e, f, g, h] = [corner(half, 1, k, 0, out), corner(half, 0.62, k, 0, out), corner(half, 0.62, k + 1, 0, out), corner(half, 1, k + 1, 0, out)];
-    indices.push(e, f, g, e, g, h, corner(half * 0.9, 0.62, k, 1, out), corner(half * 0.9, 0, k, 1, out), corner(half * 0.9, 0.62, k + 1, 1, out));
+    indices.push(e, g, f, e, h, g, corner(half * 0.9, 0.62, k, 1, out), corner(half * 0.9, 0.62, k + 1, 1, out), corner(half * 0.9, 0, k, 1, out));
   }
   return { positions: new Float32Array(positions), normals: new Float32Array(normals), uvs: new Float32Array(uvs), looks, indices: new Uint32Array(indices) };
 }

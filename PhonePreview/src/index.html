@@ -92,8 +92,9 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: calc(
   <div class="at soft" style="--y: 248; --size: 34">Camera sensitivity</div>
   <input id="sensitivity" class="at" type="range" step="0.01" style="--y: 192">
   <div class="at pair" style="--y: 86">
-    <button id="time" style="--width: 440; --height: 100; --size: 34"></button>
-    <button id="weather" style="--width: 440; --height: 100; --size: 34"></button>
+    <button id="time" style="--width: 340; --height: 100; --size: 34"></button>
+    <button id="weather" style="--width: 360; --height: 100; --size: 34"></button>
+    <button id="sound" style="--width: 260; --height: 100; --size: 34"></button>
   </div>
   <div class="at pair" style="--y: -38">
     <button id="open-map" class="main" style="--width: 320; --height: 100; --size: 34">Village map</button>
@@ -133,7 +134,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: calc(
     <button id="show-sources" style="--width: 400; --height: 110; --size: 34">Sources and licences</button>
     <button id="quit" style="--width: 196; --height: 110; --size: 34">Quit</button>
   </div>
-  <div class="at small-print" style="--y: -305; --size: 30"><div class="soft">Phone preview, not the final game. <span id="guessed">Guessed or worked out: many lanes and which of them are paved, exact bus stop, number of floors, looks, roofs and doors of houses, power poles and lamps, platforms around trees, kinds of trees</span></div><div class="faint attribution"></div></div>
+  <div class="at small-print" style="--y: -305; --size: 30"><div class="soft">Phone preview, not the final game. <span id="guessed">Guessed or worked out: many lanes and which of them are paved, exact bus stop, number of floors, looks, roofs and doors of houses, temples and where they stand, traffic, power poles and lamps, platforms around trees, kinds of trees</span></div><div class="faint attribution"></div></div>
 </div>
 
 <div id="problem" class="panel" hidden><h1>The preview stopped</h1><p id="problem-text"></p><p>Please take a screenshot of this page and send it.</p><pre id="problem-details"></pre></div>
@@ -165,6 +166,13 @@ window.setInsets = function (left, top, right, bottom) {
 // Missing in the browser part of Android 9 to 11 phones that were never updated. three.js only uses them to clean up, and the game throws nothing away.
 window.WeakRef = window.WeakRef || function (target) { this.deref = function () { return target; }; };
 window.FinalizationRegistry = window.FinalizationRegistry || function () { this.register = this.unregister = function () {}; };
+// Missing before Chrome 69 and 73. The game only uses them for short lists.
+Array.prototype.flatMap = Array.prototype.flatMap || function (change) { return Array.prototype.concat.apply([], this.map(change)); };
+Object.fromEntries = Object.fromEntries || function (pairs) {
+  var result = {};
+  pairs.forEach(function (pair) { result[pair[0]] = pair[1]; });
+  return result;
+};
 if (!window.AbortController) window.showProblem('The browser inside this phone is too old. Please update "Android System WebView" and "Chrome" in the Play Store, then open the preview again.');
 </script>
 <script src="game.js"></script>

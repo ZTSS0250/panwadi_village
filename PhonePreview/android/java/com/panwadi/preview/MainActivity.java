@@ -146,6 +146,8 @@ public final class MainActivity extends Activity {
         settings.setSupportZoom(false);
         // Keeps the phone's font size setting from breaking the layout.
         settings.setTextZoom(100);
+        // The game has a button for its sound. Without this the first sound after a restart would be lost.
+        settings.setMediaPlaybackRequiresUserGesture(false);
 
         view.addJavascriptInterface(new Bridge(), "PanwadiApp");
         view.setWebViewClient(new PackagedFiles());
@@ -298,6 +300,7 @@ public final class MainActivity extends Activity {
                 case "txt": return "text/plain";
                 case "jpg": return "image/jpeg";
                 case "png": return "image/png";
+                case "ogg": return "audio/ogg";
                 default: return "application/octet-stream";
             }
         }

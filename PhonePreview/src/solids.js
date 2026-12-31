@@ -85,7 +85,8 @@ class Trunk {
 /** A vehicle under way: a box that is measured anew each time. */
 class Mover {
   probe(x, z, away) {
-    const { part: { x: middleX, z: middleZ, heading, shape: { width, front, back, middle } } } = this, sin = Math.sin(heading), cos = -Math.cos(heading), dx = x - middleX, dz = z - middleZ;
+    // The block of a trolley reaches up to its tractor. Who got between them would be dragged along.
+    const { part: { x: middleX, z: middleZ, heading, shape: { width, front: nose, back, middle, pull } } } = this, front = pull || nose, sin = Math.sin(heading), cos = -Math.cos(heading), dx = x - middleX, dz = z - middleZ;
     const along = dx * sin + dz * cos + middle - (front - back) / 2, side = dx * cos - dz * sin, outAlong = Math.abs(along) - (front + back) / 2, outSide = Math.abs(side) - width / 2;
     // The way out in the vehicle's own directions, then in those of the map.
     let a = 0, s = 0, distance;

@@ -328,7 +328,7 @@ function surfaceMaterial(surface, isFlat, textures, colourAsSeen) {
 
 /** Cloth that waves in the wind. The left edge of its picture is at the pole. */
 function flagMaterial(map, geometry) {
-  const across = Array.from(geometry.attributes.uv.array).filter((_, i) => i % 2 === 0), left = Math.min(...across), width = Math.max(...across) - left;
+  const { uv } = geometry.attributes, across = Array.from({ length: uv.count }, (_, i) => uv.getX(i)), left = Math.min(...across), width = Math.max(...across) - left;
   return inAir(new MeshLambertMaterial({ map }), { kind: 'flags', change(shader) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float clock;')

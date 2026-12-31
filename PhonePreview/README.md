@@ -8,11 +8,25 @@ A small Android app that shows what the game contains so far: the village map, t
 
 The phone needs Android 8.0 or newer.
 
-1. Copy `Panwadi-Preview-0.6.apk` to the phone's **Download** folder with a USB cable. Gmail does not work, because it blocks APK files.
+1. Copy `Panwadi-Preview-0.7.apk` to the phone's **Download** folder with a USB cable. Gmail does not work, because it blocks APK files.
 2. Open the file in the phone's file manager. Allow installing from this source when Android asks.
 3. If Play Protect offers **Scan app**, tap it, wait, then install. It asks because it has never seen this app.
 
 A newer version installs over an older one and keeps the settings.
+
+| You see | Do this |
+|---|---|
+| "There was a problem parsing the package" | The file was cut off on the way. Compare its size with the one on the PC and copy it again. |
+| "App not installed as package conflicts with an existing package" | The installed preview was signed with another key. Uninstall it first. |
+| A Samsung phone refuses without offering to allow the source | Turn off **Settings > Security and privacy > Auto Blocker**, install, turn it on again. |
+| "This phone could not start WebGL 2" | Update **Android System WebView** and **Chrome** in the Play Store. |
+
+## New in 0.7
+
+- Vehicles drive on NH 52 and on the village roads: tractors with and without a trolley, cars, jeeps, trucks, buses, auto-rickshaws, motorcycles and scooters, with drivers and passengers. They keep to the left, overtake, wait at narrow places, stop for him and sound their horn. At night their lights are on. Others are parked in the village.
+- Four temples with a flag, in different styles. **Their places and their looks are invented,** because no open map shows a temple of Panwadi.
+- Sounds: engines, horns, rain and thunder, crickets at night, sparrows, crows, mynas, parakeets, dogs, a rooster in the morning, temple bells and his steps. A button in the pause menu switches them off.
+- The shadows no longer jump at 6 pm and 7 am.
 
 ## New in 0.6
 
@@ -21,15 +35,6 @@ A newer version installs over an older one and keeps the settings.
 - Street lamps, bulbs above doors and lit windows at night. Which poles and houses have light is invented.
 - Birds: flocks of parakeets and egrets, pigeons, kites, crows, mynas and sparrows that fly up when he comes near
 - Two buttons in the pause menu choose the time and the weather.
-
-The source files in this folder are newer than the app: they belong to the unfinished version 0.7. [HANDOVER.md](../HANDOVER.md) says what works and what does not. The files of 0.6 are kept under the Git tag `v0.6`.
-
-| You see | Do this |
-|---|---|
-| "There was a problem parsing the package" | The file was cut off on the way. Compare its size with the one on the PC and copy it again. |
-| "App not installed as package conflicts with an existing package" | The installed preview was signed with another key. Uninstall it first. |
-| A Samsung phone refuses without offering to allow the source | Turn off **Settings > Security and privacy > Auto Blocker**, install, turn it on again. |
-| "This phone could not start WebGL 2" | Update **Android System WebView** and **Chrome** in the Play Store. |
 
 ## What it shows
 
@@ -45,7 +50,7 @@ The source files in this folder are newer than the app: they belong to the unfin
 - **Real place: Street View** and **Real place: satellite** in the pause menu: they open Google Maps at the spot where he stands. This needs the internet, everything else works offline.
 - **Sources and licences** in the main menu: where all the data comes from.
 
-**Estimated:** most of the smaller lanes and the number of floors. The names on the village map can be 15 to 60 m off. **Guessed, not real:** the place of the bus stop, the walls and colours of the houses, all but eleven of their roofs, the place of their doors, which lanes are paved, the power poles, the platforms under trees and the kinds of trees. **Missing:** temples, mosque, shops, people, vehicles, sounds, and the journey from the airport. [MAP_DATA.md](../PanwadiHomecoming/Documentation/MAP_DATA.md) lists everything.
+**Estimated:** most of the smaller lanes and the number of floors. The names on the village map can be 15 to 60 m off. **Guessed, not real:** the place of the bus stop, the walls and colours of the houses, all but eleven of their roofs, the place of their doors, which lanes are paved, the power poles, the platforms under trees, the kinds of trees, the temples, and which vehicles drive where. **Missing:** mosque, shops, villagers, animals, and the journey from the airport. [MAP_DATA.md](../PanwadiHomecoming/Documentation/MAP_DATA.md) lists everything.
 
 ## Build it
 
@@ -62,6 +67,7 @@ The work folder can be anywhere outside the project. It holds about 350 MB of do
 | `tools` | Downloads the build tools and checks them |
 | `export` | Runs the Unity project's own `MapPrefabBuilder` outside Unity and saves the village it builds |
 | `bake` | Packs village, textures and character into small files |
+| `sounds` | Cuts the recordings in `PanwadiHomecoming/Tools/life/sounds`, for the preview and for Unity |
 | `page` | Bundles `src/` |
 | `apk` | Builds and signs `Panwadi-Preview-<version>.apk` |
 
@@ -82,21 +88,25 @@ After a change to the map, run all stages again. The code is written twice, so c
 | `src/input.js`, `src/index.html` | `MobileInputManager`, `VirtualJoystick`, `TouchLookArea`, `HudPrefabBuilder` |
 | `src/hero.js` | `PlayerPrefabBuilder`, `PlayerAnimationController`, `CarriedBag` |
 | `src/world.js`, `src/trees.js` | `SceneBuilder` (light and haze), `ArtAssets` (materials), `MapPrefabBuilder` (trees) |
+| `src/daylight.js`, `src/weather.js`, `src/birds.js` | `DayCycle`, `WeatherController`, `BirdManager` |
+
+Vehicles, people and sounds exist only in the preview so far. Their numbers for Unity are ready in `Assets/Maps/panwadi_map.json` ("traffic") and `Assets/Settings/soundscape.json`.
 
 Only the preview has the village map (`src/villageMap.js`) and the short cuts in the pause menu, the automatic picture quality (`src/picture.js`), the ground, lanes and village roads coloured by the satellite picture, the simpler ground far away, the shining water, leaves that vanish right in front of the camera, the grain on walls close to the camera, the soft dark spots under his shoes (`src/footShadows.js`), and the mirrored ground and trees beyond the edge of the map.
 
 ## Test it
 
-Both need the finished `page` stage.
+All tests but the first need the finished `page` stage. They use headless Chrome.
 
-```
-node tests/controls.mjs <work folder>
-node tests/walk.mjs <work folder>
-```
+| Command | What it does | Time |
+|---|---|---|
+| `node tests/traffic.mjs ../PanwadiHomecoming 5 1` | Lets the traffic run for 5 minutes with random seed 1. Looks for vehicles that touch each other or hang somewhere, and puts people in their way | 20 s |
+| `node tests/controls.mjs <work folder>` | Plays with several fingers at once. Add `walking`, `menus`, `map` or `trouble` to run only that part | 2.5 min |
+| `node tests/walk.mjs <work folder> 1 20` | Sends him on 20 random walks and looks for places where he or the camera gets into a wall or under the ground | 1 min |
+| `node tests/birds.mjs <work folder> 40` | Watches the birds for 40 minutes of the game | 1 min |
+| `node tests/sounds.mjs <work folder>` | Measures what he hears at several places and hours. It stays silent | 1.5 min |
 
-`controls.mjs` plays with several fingers at once in headless Chrome and takes about two minutes. Add `walking`, `menus`, `map` or `trouble` to run only that part. `walk.mjs` sends him on random walks and looks for places where he or the camera gets into a wall or under the ground.
-
-Version 0.5 passed both. Its Android part passed 15 tests each on simulated Android 8, 11, 14 and 16. **It has not run on a real phone or an emulator yet.**
+Version 0.7 passed all of them. Its Android part passed 15 tests each on simulated Android 8, 11, 14 and 16. **It has not run on a real phone or an emulator yet, and nobody has listened to the sounds:** only their loudness was measured.
 
 ## Known limits
 

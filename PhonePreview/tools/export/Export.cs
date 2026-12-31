@@ -24,7 +24,7 @@ static class Export
         WriteGround(Path.Combine(output, "ground.bin"));
         File.WriteAllText(Path.Combine(output, "solids.json"), Solids(map, land));
         File.WriteAllText(Path.Combine(output, "trees.json"), Trees(map));
-        File.WriteAllText(Path.Combine(output, "place.json"), Place(EditorAssets.Definition));
+        File.WriteAllText(Path.Combine(output, "place.json"), Place(EditorAssets.Definition, map));
         File.WriteAllText(Path.Combine(output, "plan.json"), Plan(map));
         File.WriteAllText(Path.Combine(output, "lamps.json"), Lamps());
         File.WriteAllText(Path.Combine(output, "perches.json"), "[" + string.Join(",", MapPrefabBuilder.Perches.SelectMany(spot => new[] { spot.x, spot.y, spot.z }).Select(value => Number(value, 2))) + "]");
@@ -188,14 +188,16 @@ static class Export
     static string Line(string kind, string name, float width, float[] points) =>
         "{\"kind\":" + Text(kind) + ",\"name\":" + Text(name) + ",\"width\":" + Number(width) + ",\"points\":" + Points(MapSource.ToPoints(points)) + "}";
 
-    static string Place(MapDefinition place)
+    static string Place(MapDefinition place, MapSource map)
     {
+        var temples = map.temples.Select(temple =>
+            "{\"kind\":" + Text(temple.kind) + ",\"x\":" + Number(temple.x) + ",\"north\":" + Number(temple.z) + ",\"heading\":" + Number(temple.heading) + ",\"verified\":" + (temple.verified ? "true" : "false") + "}");
         var landmarks = place.landmarks.Select(mark =>
             "{\"id\":" + Text(mark.id) + ",\"label\":" + Text(mark.label) + ",\"x\":" + Number(mark.position.x) + ",\"north\":" + Number(mark.position.y) +
             ",\"heading\":" + Number(mark.headingDegrees) + ",\"accuracy\":" + Number(mark.accuracy) + ",\"verified\":" + (mark.verified ? "true" : "false") + "}");
         return "{\"originLatitude\":" + place.originLatitude.ToString("R", CultureInfo.InvariantCulture) + ",\"originLongitude\":" + place.originLongitude.ToString("R", CultureInfo.InvariantCulture) +
             ",\"west\":" + Number(place.bounds.xMin) + ",\"east\":" + Number(place.bounds.xMax) + ",\"south\":" + Number(place.bounds.yMin) + ",\"north\":" + Number(place.bounds.yMax) +
-            ",\"attribution\":" + Text(place.attribution) + ",\"landmarks\":[" + string.Join(",", landmarks) + "]}";
+            ",\"attribution\":" + Text(place.attribution) + ",\"landmarks\":[" + string.Join(",", landmarks) + "],\"temples\":[" + string.Join(",", temples) + "]}";
     }
 
     static string Number(float value, int decimals = 3) => Math.Round(value, decimals).ToString(CultureInfo.InvariantCulture);

@@ -246,11 +246,16 @@ export class VillageMap {
       this.pen.strokeStyle = '#fff';
       this.pen.stroke();
     }
+    for (const { x, north } of this.place.temples) this.drawTemple(this.toPage({ x, z: -north }));
 
     // The most important places come first. Names that would cover another one wait until the player zooms in.
     for (const { label, x, north, verified, accuracy } of this.place.landmarks) {
       const at = this.toPage({ x, z: -north });
       this.write(verified || !accuracy ? label : `${label} (±${accuracy} m)`, { x: at.x, y: at.y - 14 }, 'bold 13px', taken);
+    }
+    for (const { x, north, verified } of this.place.temples) {
+      const at = this.toPage({ x, z: -north });
+      this.write(verified ? 'Temple' : 'Temple (place guessed)', { x: at.x, y: at.y + 16 }, 'bold 13px', taken);
     }
 
     // Each road is named once, at the spot closest to the middle of the view.
@@ -279,6 +284,29 @@ export class VillageMap {
     pen.strokeText(text, x, at.y);
     pen.fillStyle = '#232a35';
     pen.fillText(text, x, at.y);
+  }
+
+  /** A small tower with a flag. */
+  drawTemple({ x, y }) {
+    const { pen } = this;
+    pen.beginPath();
+    pen.moveTo(x - 8, y + 6);
+    pen.lineTo(x - 8, y);
+    pen.quadraticCurveTo(x - 3, y - 4, x, y - 12);
+    pen.quadraticCurveTo(x + 3, y - 4, x + 8, y);
+    pen.lineTo(x + 8, y + 6);
+    pen.closePath();
+    pen.fillStyle = '#d9641c';
+    pen.fill();
+    pen.lineWidth = 1.5;
+    pen.strokeStyle = '#fff';
+    pen.stroke();
+    pen.beginPath();
+    pen.moveTo(x, y - 12);
+    pen.lineTo(x, y - 20);
+    pen.lineTo(x + 8, y - 17);
+    pen.lineTo(x, y - 14);
+    pen.fill();
   }
 
   drawPin({ x, y }) {

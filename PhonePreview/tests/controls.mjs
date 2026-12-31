@@ -316,7 +316,9 @@ async function map() {
 }
 
 async function trouble() {
-  const start = `window.calls = [];
+  // As in the oldest browser that index.html lets in.
+  const start = `delete Object.fromEntries; delete Array.prototype.flatMap; delete window.WeakRef; delete window.FinalizationRegistry;
+    window.calls = [];
     window.PanwadiApp = { setPlaying: playing => calls.push(playing), quit() {} };
     if (!sessionStorage.started) { sessionStorage.started = 1; localStorage.setItem('picture_level', 4); localStorage.setItem('look_sensitivity', 'nonsense'); }`;
   const phone = await openPhone(work, { start }), stick = stickOf(phone);

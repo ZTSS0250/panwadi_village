@@ -34,7 +34,7 @@ export async function serve(folders, saveTo) {
 /** Opens Chrome with an empty profile in `profile`. Console messages and page errors go to `log`. */
 export async function openChrome(profile, log = console.log, flags = []) {
   fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  const chrome = spawn(Chrome, ['--headless=new', '--no-first-run', '--remote-debugging-port=0', '--ignore-gpu-blocklist', `--user-data-dir=${profile}`, ...flags, 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(Chrome, ['--headless=new', '--mute-audio', '--no-first-run', '--remote-debugging-port=0', '--ignore-gpu-blocklist', `--user-data-dir=${profile}`, ...flags, 'about:blank'], { stdio: 'ignore' });
   const portFile = path.join(profile, 'DevToolsActivePort');
   let port, page;
   for (let i = 0; i < 200 && !page; i++) {
@@ -94,6 +94,11 @@ export async function openChrome(profile, log = console.log, flags = []) {
       send('Browser.close').catch(() => {});
       await Promise.race([gone, new Promise(resolve => setTimeout(resolve, 8000))]);
       chrome.kill();
+      try {
+        fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      } catch {
+        // Windows still holds a file. The next test with this name removes the folder.
+      }
     }
   };
 }

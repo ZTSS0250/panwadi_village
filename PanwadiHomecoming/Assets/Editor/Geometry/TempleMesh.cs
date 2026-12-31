@@ -360,7 +360,7 @@ namespace Panwadi.EditorTools
                 {
                     float t = (float)i / pieces, sway = Mathf.Sin(t * 5.5f) * 0.09f * length * t, half = tall * 0.5f * (1f - 0.62f * t);
                     Vector3 spot = foot + Vector3.up * (height - 0.04f - tall * 0.5f - 0.13f * t * length) + wind * (t * length * 0.97f) + across * sway;
-                    Vector3 normal = (across - wind * (Mathf.Cos(t * 5.5f) * 0.5f)).normalized * (isBack ? -1f : 1f);
+                    Vector3 normal = (across - wind * (Mathf.Cos(t * 5.5f) * 0.5f)).normalized * (isBack ? 1f : -1f);
                     Flag.AddVertex(spot - Vector3.up * half, normal, new Vector2(cloth.xMin + cloth.width * t, cloth.center.y - cloth.height * half / tall));
                     Flag.AddVertex(spot + Vector3.up * half, normal, new Vector2(cloth.xMin + cloth.width * t, cloth.center.y + cloth.height * half / tall));
                 }

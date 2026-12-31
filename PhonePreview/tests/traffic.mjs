@@ -71,6 +71,11 @@ if (deepest > 0.3) problems.push('Vehicles run into each other.');
 if (longestStand > 45) problems.push('A vehicle hangs somewhere.');
 if (traffic.troubles.gaveUp) problems.push('A vehicle gave up.');
 
+/** Far enough for a driver to stop without a shock. */
+function distanceAhead({ speed }) {
+  return 9 + speed * 1.4 + speed ** 2 / 7;
+}
+
 // Then somebody steps in front of the next vehicle on each road, stays for a while and goes away.
 let horns = 0;
 traffic.onHorn = () => horns++;
@@ -79,15 +84,15 @@ for (const name of ['Highway to Konta', 'Konta to the highway', 'NH52 to the sou
   let vehicle;
   for (let i = 0; i < 60 * 30 * 4 && !vehicle; i++) {
     traffic.update(Step, nobody);
-    // One that does not overtake just now, with nobody close in front of it.
-    vehicle = traffic.vehicles.find(one => one.route.name === name && one.at > 200 && one.at < one.route.length - 700 && one.speed > 3 && one.aim > -1 && !traffic.vehicles.some(other => other !== one && Math.hypot(other.x - one.x, other.z - one.z) < 45 && Math.sin(one.heading) * (other.x - one.x) - Math.cos(one.heading) * (other.z - one.z) > 0));
+    // One that does not overtake just now, with nobody between it and the place where somebody will stand.
+    vehicle = traffic.vehicles.find(one => one.route.name === name && one.at > 200 && one.at < one.route.length - 700 && one.speed > 3 && one.aim > -1 && !traffic.vehicles.some(other => other !== one && Math.hypot(other.x - one.x, other.z - one.z) < distanceAhead(one) + 25 && Math.sin(one.heading) * (other.x - one.x) - Math.cos(one.heading) * (other.z - one.z) > 0));
   }
   if (!vehicle) {
     problems.push(`No vehicle on "${name}".`);
     continue;
   }
 
-  const ahead = 9 + vehicle.speed * 1.4 + vehicle.speed ** 2 / 7, place = vehicle.route.place(vehicle.front + ahead, 0, { x: 0, z: 0 }), person = { x: place.x, z: place.z }, before = vehicle.speed;
+  const ahead = distanceAhead(vehicle), place = vehicle.route.place(vehicle.front + ahead, 0, { x: 0, z: 0 }), person = { x: place.x, z: place.z }, before = vehicle.speed;
   let nearest = Infinity;
   for (let time = 0; time < 14; time += Step) {
     traffic.update(Step, person);
@@ -95,11 +100,16 @@ for (const name of ['Highway to Konta', 'Konta to the highway', 'NH52 to the sou
   }
   lookAtAll(0);
   const stood = vehicle.speed;
-  for (let time = 0; time < 12; time += Step) traffic.update(Step, nobody);
-  console.log(`${name}: ${vehicle.kind} at ${before.toFixed(1)} m/s, somebody ${ahead.toFixed(0)} m ahead: nearest ${nearest.toFixed(2)} m, then ${stood.toFixed(1)} m/s, 12 s after he left ${vehicle.speed.toFixed(1)} m/s, contacts ${contacts.size}`);
+  let fastest = 0;
+  for (let time = 0; time < 12; time += Step) {
+    traffic.update(Step, nobody);
+    fastest = Math.max(fastest, vehicle.speed);
+  }
+  console.log(`${name}: ${vehicle.kind} at ${before.toFixed(1)} m/s, somebody ${ahead.toFixed(0)} m ahead: nearest ${nearest.toFixed(2)} m, then ${stood.toFixed(1)} m/s, at most ${fastest.toFixed(1)} m/s in the 12 s after they left, contacts ${contacts.size}`);
   if (nearest < 0.1) problems.push(`A vehicle ran into somebody on "${name}".`);
   if (contacts.size) problems.push(`Vehicles ran into each other behind somebody on "${name}".`);
-  if (vehicle.speed < 1.5) problems.push(`Nobody drives on after somebody left "${name}".`);
+  // Not at the end of that time, when it may have to wait for others.
+  if (fastest < 1.5) problems.push(`Nobody drives on after somebody left "${name}".`);
 }
 console.log(`${horns} times a horn`);
 if (!horns) problems.push('No horn.');

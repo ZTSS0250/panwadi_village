@@ -1,0 +1,33 @@
+{
+  "loud": 0.8,
+  "rain": 0.95,
+  "insects": 0.6,
+  "sparrows": 0.32,
+  "thunder": 1,
+  "steps": 0.3,
+  "farthest": 170,
+  "engineReach": 8,
+  "callReach": 14,
+  "hornEvery": [18, 60],
+  "engines": [
+    { "kind": "motorcycle", "sound": "motorcycle", "horn": "horn", "idle": 0.95, "most": 2.1, "gears": [4, 8, 13, 19], "loud": 0.6, "tyres": 0.12, "muffled": 6000 },
+    { "kind": "scooter", "sound": "motorcycle", "horn": "horn", "idle": 1.25, "most": 2.3, "gears": [16], "loud": 0.4, "tyres": 0.1, "muffled": 3500 },
+    { "kind": "auto", "sound": "motorcycle", "horn": "horn", "idle": 1.1, "most": 1.9, "gears": [3, 6.5, 12], "loud": 0.65, "tyres": 0.15, "muffled": 4500 },
+    { "kind": "hatchback", "sound": "diesel", "horn": "horn", "idle": 1.7, "most": 3, "gears": [5, 10, 16, 23, 32], "loud": 0.22, "tyres": 0.6, "muffled": 1100 },
+    { "kind": "suv", "sound": "diesel", "horn": "horn", "idle": 1.35, "most": 2.5, "gears": [4.5, 9, 15, 22, 32], "loud": 0.35, "tyres": 0.65, "muffled": 1500 },
+    { "kind": "tractor", "sound": "diesel", "horn": "horn", "idle": 1, "most": 1.65, "gears": [2.5, 8], "loud": 1, "tyres": 0.12, "muffled": 8000 },
+    { "kind": "truck", "sound": "diesel", "horn": "bushorn", "idle": 0.8, "most": 1.5, "gears": [2.2, 4.5, 8, 12, 18], "loud": 0.9, "tyres": 0.75, "muffled": 4000 },
+    { "kind": "bus", "sound": "diesel", "horn": "bushorn", "idle": 0.85, "most": 1.55, "gears": [2.5, 5, 9, 14, 20], "loud": 0.75, "tyres": 0.75, "muffled": 3000 }
+  ],
+  "calls": [
+    { "sound": "crow", "at": "trees", "hours": [6.2, 18.4], "every": [8, 26], "away": [12, 55], "loud": 0.6, "most": 4, "pause": 0.55, "inRain": false },
+    { "sound": "myna", "at": "trees", "hours": [6.4, 18.2], "every": [16, 50], "away": [6, 32], "loud": 0.4, "most": 1, "pause": 1, "inRain": false },
+    { "sound": "parakeet", "at": "trees", "hours": [6.5, 18.2], "every": [22, 60], "away": [10, 45], "loud": 0.4, "most": 1, "pause": 1, "inRain": false },
+    { "sound": "rooster", "at": "houses", "hours": [4.4, 8.2], "every": [9, 30], "away": [25, 120], "loud": 0.75, "most": 1, "pause": 1, "inRain": true },
+    { "sound": "rooster", "at": "houses", "hours": [8.2, 17], "every": [80, 200], "away": [25, 120], "loud": 0.6, "most": 1, "pause": 1, "inRain": false },
+    { "sound": "dog", "at": "houses", "hours": [0, 24], "every": [30, 90], "away": [25, 100], "loud": 0.65, "most": 3, "pause": 2.2, "inRain": true },
+    { "sound": "bell", "at": "temples", "hours": [5.2, 9], "every": [7, 22], "away": [0, 140], "loud": 0.7, "most": 3, "pause": 1.7, "inRain": true },
+    { "sound": "bell", "at": "temples", "hours": [9, 17.2], "every": [45, 130], "away": [0, 140], "loud": 0.6, "most": 2, "pause": 1.7, "inRain": true },
+    { "sound": "bell", "at": "temples", "hours": [17.2, 20.5], "every": [7, 22], "away": [0, 140], "loud": 0.7, "most": 3, "pause": 1.7, "inRain": true }
+  ]
+}

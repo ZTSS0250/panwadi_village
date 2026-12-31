@@ -2,11 +2,11 @@
 
 A game in the making for Android phones. A businessman comes home to Panwadi, his village in the Shajapur district of Madhya Pradesh, India, and walks through its lanes. There are no weapons and no enemies.
 
-**Unfinished.** The newest app is a preview, version 0.6. It shows the village by day and night, in sun and rain, with birds. Temples and traffic are in work. Villagers, animals and the journey from the airport are still missing.
+**Unfinished.** The newest app is a preview, version 0.7. It shows the village by day and night, in sun and rain, with temples, traffic, birds and sounds. Villagers, animals and the journey from the airport are still missing.
 
 ## Try it
 
-1. Open [Panwadi-Preview-0.6.apk](PhonePreview/Panwadi-Preview-0.6.apk) on an Android phone (Android 8 or newer) and download it.
+1. Open [Panwadi-Preview-0.7.apk](PhonePreview/Panwadi-Preview-0.7.apk) on an Android phone (Android 8 or newer) and download it.
 2. Tap the file and allow the installation from this source.
 
 The app has been tested on a PC with a simulated phone, not on a real one. [More about the preview](PhonePreview/README.md)

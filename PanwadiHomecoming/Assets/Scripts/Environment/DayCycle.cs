@@ -19,7 +19,7 @@ namespace Panwadi
     public sealed class DayCycle : MonoBehaviour
     {
         // The moon takes over once the sun is so far below the horizon, as the sine of the angle.
-        const float MoonTakesOver = -0.06f;
+        const float MoonTakesOver = -0.157f;
         // Lower light would stretch the shadows too far. The sine of 8 degrees.
         const float LowestLight = 0.1391731f;
         // How bright the lower part of the sky is by day.
