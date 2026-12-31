@@ -1,14 +1,16 @@
 // Draws the village: ground, houses, roads and trees, in the light and the weather of the moment.
 import {
-  BufferAttribute, BufferGeometry, Color, DataTexture, Fog, FrontSide, LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter, Mesh,
+  BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Fog, FrontSide, LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter, Mesh,
   MeshLambertMaterial, MirroredRepeatWrapping, RepeatWrapping, RGBAFormat, Scene, ShaderChunk, SRGBColorSpace, Texture, Vector3
 } from 'three';
 import { air, inAir } from './air.js';
 import { Birds } from './birds.js';
 import { Daylight } from './daylight.js';
 import { Lamps, readLampPicture } from './lamps.js';
+import { People } from './people.js';
 import { Solids } from './solids.js';
 import { Trees } from './trees.js';
+import { Vehicles } from './vehicles.js';
 import { Weather } from './weather.js';
 
 const HeightSamples = 1025;
@@ -71,22 +73,23 @@ export class World {
   static async load(track) {
     const buffer = async name => (await getFile(name)).arrayBuffer();
     const json = async name => (await getFile(name)).json();
-    const [place, plan, solids, trees, daylight, lamps, birds, perches, ground, village, night, mask, clouds, ...images] = await Promise.all([
+    const [vehicles, people, place, plan, solids, trees, daylight, lamps, birds, perches, ground, village, night, mask, clouds, ...images] = await Promise.all([
+      Vehicles.load(track, getFile, loadTexture), People.load(track, getFile, loadTexture),
       ...['place.json', 'plan.json', 'solids.json', 'trees.json', 'daylight.json', 'lamps.json', 'birds.json', 'perches.json'].map(name => track(json(name))), ...['ground.bin', 'village.bin', 'night.bin'].map(name => track(buffer(name))),
       track(loadTexture('foliage_mask', { color: false })), track(loadTexture('clouds', { repeat: true, color: false })),
-      ...['building_atlas', 'foliage', 'sign_bus_stop', 'satellite', 'window_light'].map(name => track(loadTexture(name))),
+      ...['building_atlas', 'temple_atlas', 'foliage', 'sign_bus_stop', 'satellite', 'window_light'].map(name => track(loadTexture(name))),
       ...['road_highway', 'road_village', 'road_lane', 'rail_ballast', 'concrete'].map(name => track(loadTexture(name, { repeat: true, sharpness: 6 }))),
       ...GroundLayers.map(([name]) => track(loadTexture(name, { repeat: true })))
     ]);
-    const names = ['building_atlas', 'foliage', 'sign_bus_stop', 'satellite', 'window_light', 'road_highway', 'road_village', 'road_lane', 'rail_ballast', 'concrete', ...GroundLayers.map(([name]) => name)];
+    const names = ['building_atlas', 'temple_atlas', 'foliage', 'sign_bus_stop', 'satellite', 'window_light', 'road_highway', 'road_village', 'road_lane', 'rail_ballast', 'concrete', ...GroundLayers.map(([name]) => name)];
     const textures = { foliage_mask: mask };
     names.forEach((name, i) => { textures[name] = images[i]; });
     air.clouds.value = clouds;
     readLampPicture(night);
-    return new World({ place, plan, solids, trees, daylight, lamps, birds, perches, ground, village }, textures);
+    return new World({ place, plan, solids, trees, daylight, lamps, birds, perches, ground, village, vehicles, people }, textures);
   }
 
-  constructor({ place, plan, solids, trees, daylight, lamps, birds, perches, ground, village }, textures) {
+  constructor({ place, plan, solids, trees, daylight, lamps, birds, perches, ground, village, vehicles, people }, textures) {
     this.place = place;
     this.plan = plan;
     // Without the bus shelter and the bridges.
@@ -114,11 +117,14 @@ export class World {
       if (tree) (treeShapes[tree[1]] ||= {})[tree[2].toLowerCase()] = geometry;
       else if (near) this.addGround(geometry, near, material(surface, shadow));
       else if (/^(Lamps_glass|Windows_)/.test(name)) this.lamps.add(this.scene, name, geometry, textures.window_light);
+      else if (surface === 'temple_flag') this.addMesh(name, geometry, flagMaterial(textures.temple_atlas, geometry), solid, shadow);
       else this.addMesh(name, geometry, material(surface, shadow), solid, shadow);
     }
 
     this.trees = new Trees(this.scene, place, trees, treeShapes, textures);
     this.birds = new Birds(this.scene, birds, perches, this.solids);
+    this.people = new People(this.scene, people);
+    this.vehicles = new Vehicles(this.scene, vehicles, this.solids, this.people);
   }
 
   castShadows() {
@@ -192,6 +198,9 @@ export class World {
     this.daylight.sky.position.copy(camera.position);
     this.lamps.update(this.daylight, this.scene.fog);
     this.birds.update(seconds, { x: player.x, y: player.y, z: player.z, heading }, this.daylight, this.weather);
+    this.people.begin();
+    this.vehicles.update(seconds, camera, player, this.daylight, this.weather);
+    this.people.finish();
     this.trees.update(camera.position);
     for (const { mesh, near } of this.ground) {
       if (awayFrom(mesh) < FineGroundDistance) mesh.geometry.setDrawRange(0, near);
@@ -309,11 +318,25 @@ function surfaceMaterial(surface, isFlat, textures, colourAsSeen) {
     : surface === 'building_atlas' ? wallMaterial(textures.building_atlas)
     : surface.startsWith('water') ? waterMaterial(surface.slice(5))
     : DustyRoads.includes(surface) ? dustyMaterial(colourAsSeen, textures[surface])
+    : surface === 'foliage' ? inAir(new MeshLambertMaterial({ map: textures.foliage, alphaMap: textures.foliage_mask, alphaTest: 0.5, side: DoubleSide }), { kind: 'twigs' })
     : inAir(new MeshLambertMaterial(surface.startsWith('#') ? { color: surface } : { map: textures[surface] }), surface === 'road_highway' ? { puddles: '0.5' } : {});
   // Casting shadows from the sunny side closes the thin gap of light under walls.
   material.shadowSide = FrontSide;
   if (isFlat) material.defines.SHADOW_GAP = '0.0';
   return material;
+}
+
+/** Cloth that waves in the wind. The left edge of its picture is at the pole. */
+function flagMaterial(map, geometry) {
+  const across = Array.from(geometry.attributes.uv.array).filter((_, i) => i % 2 === 0), left = Math.min(...across), width = Math.max(...across) - left;
+  return inAir(new MeshLambertMaterial({ map }), { kind: 'flags', change(shader) {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float clock;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+float loose = (uv.x - ${left.toFixed(5)}) / ${width.toFixed(5)}, beat = clock * 5.2 + position.x * 0.7;
+// The wind blows towards 118 degrees, as in TempleMesh.cs.
+transformed += loose * (vec3(-0.47, 0.0, 0.88) * (0.13 * sin(beat - loose * 6.0) + 0.05 * sin(beat * 1.7 - loose * 9.0)) + vec3(0.0, 0.05 * sin(beat * 0.6 - loose * 3.0), 0.0));`);
+  } });
 }
 
 /** Four repeating textures, mixed by how much of each covers the spot. */

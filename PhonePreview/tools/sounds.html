@@ -1,0 +1,263 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Opened by sounds.mjs. Cuts, filters and joins recordings, and writes them as WAV for Unity and as one Ogg Opus file for the preview. -->
+<script type="module">
+const Rate = 48000, UnityRate = 32000;
+// Seconds: silence between two sounds of the joined file, and what a loop repeats of itself on both sides, so that nothing is heard where it starts again.
+const Between = 0.12, Around = 0.15;
+const save = (name, body) => fetch(`/save/${name}`, { method: 'POST', body });
+
+try {
+  const { sounds } = await (await fetch('/settings/sounds.json')).json(), joined = [], places = {};
+  let at = 0;
+  const add = samples => {
+    joined.push(samples);
+    at += samples.length;
+  };
+  const silence = new Float32Array(Rate * Between);
+  for (const sound of sounds) {
+    const recording = await decode(sound.file), place = (places[sound.name] ||= { cuts: [] });
+    for (const cut of sound.loop ? [await loop(recording, sound)] : await cuts(recording, sound)) {
+      if (sound.loop) {
+        const around = Math.round(Around * Rate);
+        place.isLoop = true;
+        add(cut.slice(-around));
+        place.cuts.push([at / Rate, cut.length / Rate]);
+        add(cut);
+        add(cut.slice(0, around));
+      } else {
+        place.cuts.push([at / Rate, cut.length / Rate]);
+        add(cut);
+      }
+      add(silence);
+      await save(`${sound.name}_${place.cuts.length}.wav`, wav(await resampled(cut)));
+      const { peak, rms } = levels(cut);
+      console.log(`${sound.name}_${place.cuts.length}: ${(cut.length / Rate).toFixed(2)} s, peak ${peak.toFixed(2)}, rms ${rms.toFixed(3)}${cut.report ?? ''}`);
+    }
+  }
+
+  const all = new Float32Array(at);
+  let to = 0;
+  for (const samples of joined) {
+    all.set(samples, to);
+    to += samples.length;
+  }
+  for (const place of Object.values(places)) place.cuts = place.cuts.map(cut => cut.map(seconds => Math.round(seconds * 1e5) / 1e5));
+  const file = await opus(all);
+  await save('sounds.ogg', file);
+  await save('sounds.json', JSON.stringify(places));
+  // What a phone will hear: the written file, decoded again.
+  const back = await new OfflineAudioContext(1, 1, Rate).decodeAudioData(file.buffer.slice(0));
+  console.log(`sounds.ogg: ${(all.length / Rate).toFixed(1)} s, ${file.length >> 10} KB, decoded again ${back.duration.toFixed(2)} s, shifted by ${shift(all, back.getChannelData(0))} samples`);
+  window.finished = 'ok';
+} catch (error) {
+  console.log(`FAILED: ${error.stack}`);
+  window.finished = 'failed';
+}
+
+/** One channel at 48 kHz. */
+async function decode(file) {
+  const buffer = await new OfflineAudioContext(1, 1, Rate).decodeAudioData(await (await fetch(`/settings/sounds/${file}`)).arrayBuffer());
+  const context = new OfflineAudioContext(1, buffer.length, Rate), source = context.createBufferSource();
+  source.buffer = buffer;
+  source.connect(context.destination);
+  source.start();
+  return (await context.startRendering()).getChannelData(0);
+}
+
+/** A piece of a recording without rumble, and with more or less of the high tones. */
+async function filtered(samples, from, seconds, { highpass = 60, shelf }) {
+  // The filters start a little earlier, so that they have settled.
+  const lead = Math.min(from, 0.3), context = new OfflineAudioContext(1, Math.round((lead + seconds) * Rate), Rate), source = context.createBufferSource(), buffer = context.createBuffer(1, samples.length, Rate);
+  buffer.copyToChannel(samples, 0);
+  source.buffer = buffer;
+  let last = source;
+  const chain = settings => {
+    const node = Object.assign(context.createBiquadFilter(), { type: settings.type });
+    node.frequency.value = settings.frequency;
+    if (settings.gain) node.gain.value = settings.gain;
+    last.connect(node);
+    last = node;
+  };
+  chain({ type: 'highpass', frequency: highpass });
+  chain({ type: 'highpass', frequency: highpass });
+  if (shelf) chain({ type: 'highshelf', frequency: shelf[0], gain: shelf[1] });
+  last.connect(context.destination);
+  source.start(0, from - lead);
+  return (await context.startRendering()).getChannelData(0).slice(Math.round(lead * Rate));
+}
+
+function levels(samples) {
+  let peak = 0, sum = 0;
+  for (const v of samples) {
+    peak = Math.max(peak, Math.abs(v));
+    sum += v * v;
+  }
+  return { peak, rms: Math.sqrt(sum / samples.length) };
+}
+
+function scale(samples, factor) {
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.max(-0.98, Math.min(0.98, samples[i] * factor));
+  return samples;
+}
+
+/** A sound that goes on without end. Its length is chosen so that the end sounds like the beginning, and the two flow into each other. */
+async function loop(recording, sound) {
+  const [from, wanted] = sound.loop, mix = Math.round(0.25 * Rate), search = Math.round(0.35 * Rate), length = Math.round(wanted * Rate), piece = await filtered(recording, from, wanted + 1, sound);
+  let best = { fit: -2 };
+  for (let shift = -search; shift < search; shift += 4) {
+    let same = 0, a = 0, b = 0;
+    for (let i = 0; i < mix; i += 5) {
+      const p = piece[i], q = piece[length + shift + i];
+      same += p * q;
+      a += p * p;
+      b += q * q;
+    }
+    const fit = same / Math.sqrt(a * b);
+    if (fit > best.fit) best = { fit, length: length + shift };
+  }
+
+  const out = piece.slice(0, best.length), likeness = Math.max(0, best.fit);
+  for (let i = 0; i < mix; i++) {
+    const t = i / mix, even = 1 / Math.sqrt(t * t + (1 - t) * (1 - t) + 2 * t * (1 - t) * likeness);
+    out[i] = (piece[i] * t + piece[best.length + i] * (1 - t)) * even;
+  }
+  scale(out, sound.rms / levels(out).rms);
+  out.report = `, end like beginning ${best.fit.toFixed(2)}`;
+  return out;
+}
+
+/** Single sounds: at the given times, or found by how loud they are. */
+async function cuts(recording, sound) {
+  let list = sound.cuts;
+  if (!list) {
+    const whole = await filtered(recording, 0, recording.length / Rate, sound), length = sound.hits ? 0.3 : 0.75, quiet = sound.hits ? 0.035 : 0.09;
+    list = loudParts(whole, quiet).filter(([from, to]) => to - from > (sound.hits ? 0.05 : 0.18) && to - from < 1).slice(0, sound.hits ?? sound.caws).map(([from, to]) => [Math.max(0, from - 0.02), Math.min(to + 0.12, from + length)]);
+  }
+
+  const out = [];
+  for (const [from, to] of list) {
+    const piece = await filtered(recording, from, to - from, sound), start = 0.006 * Rate, end = (sound.tail ?? 0.05) * Rate;
+    for (let i = 0; i < start; i++) piece[i] *= i / start;
+    for (let i = 0; i < end; i++) piece[piece.length - 1 - i] *= (i / end) ** 1.5;
+    out.push(scale(piece, 0.8 / levels(piece).peak));
+  }
+  return out;
+}
+
+/** Where a recording is louder than this share of its loudest place: [from, to] in seconds. */
+function loudParts(samples, share) {
+  const step = Rate / 200, heights = [], parts = [];
+  for (let i = 0; i + step <= samples.length; i += step) {
+    let peak = 0;
+    for (let k = 0; k < step; k++) peak = Math.max(peak, Math.abs(samples[i + k]));
+    heights.push(peak);
+  }
+  const limit = Math.max(...heights) * share;
+  let from = -1, silent = 0;
+  heights.forEach((height, i) => {
+    if (height > limit) {
+      if (from < 0) from = i;
+      silent = 0;
+    } else if (from >= 0 && ++silent > 12) {
+      parts.push([from / 200, (i - silent) / 200]);
+      from = -1;
+    }
+  });
+  return parts;
+}
+
+async function resampled(samples) {
+  const context = new OfflineAudioContext(1, Math.round((samples.length * UnityRate) / Rate), UnityRate), buffer = context.createBuffer(1, samples.length, Rate), source = context.createBufferSource();
+  buffer.copyToChannel(samples, 0);
+  source.buffer = buffer;
+  source.connect(context.destination);
+  source.start();
+  return (await context.startRendering()).getChannelData(0);
+}
+
+function wav(samples) {
+  const view = new DataView(new ArrayBuffer(44 + samples.length * 2)), text = (at, value) => [...value].forEach((letter, i) => view.setUint8(at + i, letter.charCodeAt(0)));
+  text(0, 'RIFF');
+  view.setUint32(4, 36 + samples.length * 2, true);
+  text(8, 'WAVEfmt ');
+  [[16, 16, 4], [20, 1, 2], [22, 1, 2], [24, UnityRate, 4], [28, UnityRate * 2, 4], [32, 2, 2], [34, 16, 2], [40, samples.length * 2, 4]].forEach(([at, value, size]) => (size === 4 ? view.setUint32(at, value, true) : view.setUint16(at, value, true)));
+  text(36, 'data');
+  samples.forEach((v, i) => view.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, v)) * 32767), true));
+  return view.buffer;
+}
+
+// ---------------------------------------------------------------- Ogg Opus
+
+async function opus(samples) {
+  const packets = [];
+  let head, problem;
+  const encoder = new AudioEncoder({
+    output(chunk, { decoderConfig } = {}) {
+      if (decoderConfig?.description) head ??= new Uint8Array(decoderConfig.description.slice ? decoderConfig.description.slice(0) : decoderConfig.description.buffer.slice(0));
+      const bytes = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(bytes);
+      packets.push(bytes);
+    },
+    error(error) {
+      problem = error;
+    }
+  });
+  encoder.configure({ codec: 'opus', sampleRate: Rate, numberOfChannels: 1, bitrate: 56000 });
+  for (let i = 0; i < samples.length; i += Rate) {
+    const part = samples.slice(i, i + Rate);
+    encoder.encode(new AudioData({ format: 'f32', sampleRate: Rate, numberOfChannels: 1, numberOfFrames: part.length, timestamp: Math.round((i / Rate) * 1e6), data: part }));
+  }
+  await encoder.flush();
+  if (problem) throw problem;
+
+  const skip = new DataView(head.buffer).getUint16(10, true), tags = new Uint8Array(8 + 4 + 7 + 4), view = new DataView(tags.buffer);
+  tags.set(new TextEncoder().encode('OpusTags'));
+  view.setUint32(8, 7, true);
+  tags.set(new TextEncoder().encode('Panwadi'), 12);
+  const pages = [page([head], 0, 0, 2), page([tags], 0, 1, 0)], perPage = 40;
+  for (let i = 0; i < packets.length; i += perPage) {
+    const isLast = i + perPage >= packets.length;
+    // Every packet holds 20 ms. The last page says where the sound really ends.
+    pages.push(page(packets.slice(i, i + perPage), isLast ? samples.length + skip : (i + perPage) * 960, pages.length, isLast ? 4 : 0));
+  }
+  return new Uint8Array(await new Blob(pages).arrayBuffer());
+}
+
+function page(packets, position, number, flags) {
+  const lengths = packets.flatMap(({ length }) => [...Array(Math.floor(length / 255)).fill(255), length % 255]), body = packets.reduce((sum, { length }) => sum + length, 0);
+  const bytes = new Uint8Array(27 + lengths.length + body), view = new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode('OggS'));
+  view.setUint8(5, flags);
+  view.setUint32(6, position, true);
+  view.setUint32(14, 1, true);
+  view.setUint32(18, number, true);
+  view.setUint8(26, lengths.length);
+  bytes.set(lengths, 27);
+  let at = 27 + lengths.length;
+  for (const packet of packets) {
+    bytes.set(packet, at);
+    at += packet.length;
+  }
+
+  let sum = 0;
+  for (const byte of bytes) {
+    sum ^= byte << 24;
+    for (let i = 0; i < 8; i++) sum = sum & 0x80000000 ? (sum << 1) ^ 0x04c11db7 : sum << 1;
+  }
+  view.setUint32(22, sum >>> 0, true);
+  return bytes;
+}
+
+/** By how many samples the second recording is late. */
+function shift(a, b) {
+  let best = [-Infinity, 0];
+  const from = a.findIndex(v => Math.abs(v) > 0.2);
+  for (let late = -1500; late <= 1500; late++) {
+    let same = 0;
+    for (let i = 0; i < 6000; i += 2) same += a[from + i] * (b[from + i + late] || 0);
+    if (same > best[0]) best = [same, late];
+  }
+  return best[1];
+}
+</script>

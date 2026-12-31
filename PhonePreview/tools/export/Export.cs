@@ -120,6 +120,14 @@ static class Export
         // The page counts on the houses being first.
         shapes.AddRange(others);
         shapes.AddRange(map.treePlatforms.Select(platform => Shape(MapPrefabBuilder.TreePlatformRim(platform), land.GroundHeight(platform.x, platform.z) - 1f, MapPrefabBuilder.TreePlatformTop(platform, land))));
+        foreach (MapPrefabBuilder.PlacedTemple temple in MapPrefabBuilder.Temples)
+        {
+            foreach ((List<Vector2> outline, float bottom, float top) in temple.Mesh.Blocks)
+            {
+                List<Vector2> corners = outline.ConvertAll((Vector2 corner) => { Vector3 spot = temple.ToMap(new Vector3(corner.x, 0f, corner.y)); return new Vector2(spot.x, spot.z); });
+                shapes.Add(Shape(corners, temple.Place.y + bottom, temple.Place.y + top));
+            }
+        }
 
         // Every box of the shelter, the poles, the bridges and the underpass is stored as 24 vertices in a row.
         string[] boxes = { "Shelter", "Poles_", "Road_bridge_", "Road_underpass_" };

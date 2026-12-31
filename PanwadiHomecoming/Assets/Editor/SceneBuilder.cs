@@ -12,6 +12,8 @@ namespace Panwadi.EditorTools
     static class SceneBuilder
     {
         const string CameraSettingsPath = "Assets/Settings/ThirdPersonCameraSettings.asset";
+        const string DaylightPath = "Assets/Settings/daylight.json";
+        const string BirdsPath = "Assets/Models/Village/birds.json";
 
         static readonly string MenuScene = ScenePath("MainMenu", SceneFlow.MainMenu);
         static readonly string VillageScene = ScenePath("Panwadi", SceneFlow.Village);
@@ -79,28 +81,32 @@ namespace Panwadi.EditorTools
         static void BuildEmptyStage()
         {
             CreateCamera();
-            CreateDaylight();
+            CreateSun();
         }
 
         static void BuildVillage()
         {
-            CreateDaylight();
-            PrefabUtility.InstantiatePrefab(EditorAssets.Load<GameObject>(MapPrefabBuilder.PrefabPath));
+            var village = (GameObject)PrefabUtility.InstantiatePrefab(EditorAssets.Load<GameObject>(MapPrefabBuilder.PrefabPath));
             var player = (GameObject)PrefabUtility.InstantiatePrefab(EditorAssets.Load<GameObject>(PlayerPrefabBuilder.PrefabPath));
             var hud = (GameObject)PrefabUtility.InstantiatePrefab(EditorAssets.Load<GameObject>(HudPrefabBuilder.PrefabPath));
             UiFactory.CreateEventSystem();
 
             Camera camera = CreateCamera();
+            DayCycle day = CreateDaylight(camera.transform, out WeatherController weather);
             var map = new GameObject("MapManager").AddComponent<MapManager>();
             var controller = player.GetComponent<PlayerController>();
             var input = hud.GetComponent<MobileInputManager>();
             var follow = camera.gameObject.AddComponent<ThirdPersonCameraController>();
             var arrival = new GameObject("VillageArrival").AddComponent<VillageArrival>();
+            var birds = new GameObject("Birds").AddComponent<BirdManager>();
 
             EditorAssets.SetReferences(map, ("definition", EditorAssets.Load<MapDefinition>(MapPrefabBuilder.DefinitionPath)));
             EditorAssets.SetReferences(controller, ("input", input), ("cameraTransform", camera.transform));
             EditorAssets.SetReferences(follow, ("settings", EditorAssets.LoadOrCreate<ThirdPersonCameraSettings>(CameraSettingsPath)), ("input", input), ("target", player.transform));
-            EditorAssets.SetReferences(hud.GetComponent<UIManager>(), ("map", map), ("player", player.transform), ("cameraTransform", camera.transform));
+            EditorAssets.SetReferences(hud.GetComponent<UIManager>(), ("map", map), ("player", player.transform), ("cameraTransform", camera.transform), ("day", day), ("weather", weather));
+            EditorAssets.SetReferences(village.GetComponentInChildren<NightLights>(), ("day", day), ("viewer", camera.transform), ("glowMaterial", ArtAssets.LampGlow));
+            EditorAssets.SetReferences(birds, ("player", player.transform), ("day", day), ("weather", weather), ("ground", village.GetComponentInChildren<Terrain>()),
+                ("perches", village.GetComponent<BirdPerches>()), ("shapes", EditorAssets.Load<TextAsset>(BirdsPath)), ("material", ArtAssets.Bird));
             EditorAssets.SetReferences(arrival, ("map", map), ("player", controller), ("followCamera", follow),
                 ("titleCard", hud.transform.Find(HudPrefabBuilder.TitleCardPath).GetComponent<CanvasGroup>()));
 
@@ -121,8 +127,23 @@ namespace Panwadi.EditorTools
             return camera;
         }
 
+        /// <summary>Day and night, weather and rain. The scene is saved as it looks when the game starts.</summary>
+        static DayCycle CreateDaylight(Transform viewer, out WeatherController weather)
+        {
+            Light sun = CreateSun();
+            weather = new GameObject("Weather").AddComponent<WeatherController>();
+            RainBuilder.Create(weather, viewer);
+
+            Material sky = ArtAssets.Sky;
+            var day = new GameObject("DayCycle").AddComponent<DayCycle>();
+            EditorAssets.SetReferences(day, ("table", EditorAssets.Load<TextAsset>(DaylightPath)), ("sun", sun), ("sky", sky), ("weather", weather));
+            day.ShowStart();
+            EditorUtility.SetDirty(sky);
+            return day;
+        }
+
         /// <summary>Late afternoon in winter, with haze that hides the far edge of the map.</summary>
-        static void CreateDaylight()
+        static Light CreateSun()
         {
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -143,6 +164,7 @@ namespace Panwadi.EditorTools
             RenderSettings.fogColor = new Color(0.78f, 0.79f, 0.77f);
             RenderSettings.fogStartDistance = 150f;
             RenderSettings.fogEndDistance = 850f;
+            return sun;
         }
     }
 }

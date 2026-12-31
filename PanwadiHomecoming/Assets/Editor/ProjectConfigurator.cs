@@ -54,7 +54,8 @@ namespace Panwadi.EditorTools
                 pipeline.mainLightShadowmapResolution = 1024;
                 pipeline.shadowDistance = 45f;
                 pipeline.shadowCascadeCount = 1;
-                pipeline.maxAdditionalLightsCount = 2;
+                // The ground is one large object that all these lamps shine on.
+                pipeline.maxAdditionalLightsCount = NightLights.LightCount;
                 AssetDatabase.CreateAsset(pipeline, PipelinePath);
             }
 

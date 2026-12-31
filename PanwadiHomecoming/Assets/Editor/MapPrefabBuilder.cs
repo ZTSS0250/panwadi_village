@@ -57,7 +57,9 @@ namespace Panwadi.EditorTools
                 BuildBuildings(houses, Group("Buildings", root.transform));
                 BuildPowerLines(map, houses, land, Group("PowerLines", root.transform));
                 BuildTreePlatforms(map, land, root.transform);
+                BuildTemples(map, land, Group("Temples", root.transform));
                 NightLightBuilder.Build(map, houses, land, Group("NightLights", root.transform));
+                root.AddComponent<BirdPerches>().SetUp(Perches.ToArray());
                 BuildLandmarks(map, land, Group("Landmarks", root.transform));
                 BuildEdges(map.Bounds, Group("MapEdges", root.transform));
             }
@@ -729,6 +731,77 @@ namespace Panwadi.EditorTools
             var points = new List<Vector2>();
             for (int i = 0; i < corners; i++) points.Add(centre + new Vector2(Mathf.Sin(i * 2f * Mathf.PI / corners), Mathf.Cos(i * 2f * Mathf.PI / corners)) * radius);
             return points;
+        }
+
+        /// <summary>A temple at its place in the village.</summary>
+        public sealed class PlacedTemple
+        {
+            public TempleMesh Mesh;
+            public Vector3 Place;
+            /// <summary>Where the front looks, in degrees clockwise from north.</summary>
+            public float Heading;
+
+            public Vector3 ToMap(Vector3 local) => Place + Turn(local);
+
+            public Vector3 Turn(Vector3 direction)
+            {
+                float angle = Heading * Mathf.Deg2Rad, sin = Mathf.Sin(angle), cos = Mathf.Cos(angle);
+                return new Vector3(direction.x * cos + direction.z * sin, direction.y, direction.z * cos - direction.x * sin);
+            }
+        }
+
+        /// <summary>The temples of the last map that was built.</summary>
+        public static readonly List<PlacedTemple> Temples = new List<PlacedTemple>();
+
+        /// <summary>Invented temples, because no open map shows the real ones. The small ones stand on the platforms around the trees.</summary>
+        static void BuildTemples(MapSource map, LandUse land, Transform parent)
+        {
+            Temples.Clear();
+            var atlas = new TempleAtlas();
+            for (int i = 0; i < map.temples.Length; i++)
+            {
+                MapSource.Temple temple = map.temples[i];
+                var placed = new PlacedTemple { Place = new Vector3(temple.x, 0f, temple.z), Heading = temple.heading };
+                if (temple.kind == TempleMesh.Wayside)
+                {
+                    MapSource.TreePlatform platform = System.Array.Find(map.treePlatforms, candidate => (new Vector2(candidate.x, candidate.z) - new Vector2(temple.x, temple.z)).magnitude < candidate.radius);
+                    placed.Place.y = platform != null ? TreePlatformTop(platform, land) : land.GroundHeight(temple.x, temple.z);
+                    placed.Mesh = new TempleMesh(atlas, temple.kind, 0f, 0f, temple.heading);
+                }
+                else
+                {
+                    const float spacing = 0.7f, beforeStairs = 1.2f;
+                    Vector2 half = TempleMesh.Size(temple.kind) * 0.5f;
+                    float highest = float.MinValue, lowest = float.MaxValue;
+                    for (float x = -half.x; x < half.x + spacing; x += spacing)
+                    {
+                        for (float z = -half.y; z < half.y + spacing; z += spacing)
+                        {
+                            float ground = GroundAt(Mathf.Min(x, half.x), Mathf.Min(z, half.y));
+                            highest = Mathf.Max(highest, ground);
+                            lowest = Mathf.Min(lowest, ground);
+                        }
+                    }
+
+                    placed.Place.y = highest + TempleMesh.FloorHeight;
+                    placed.Mesh = new TempleMesh(atlas, temple.kind, placed.Place.y - GroundAt(0f, half.y + beforeStairs), placed.Place.y - lowest, temple.heading);
+
+                    float GroundAt(float x, float z)
+                    {
+                        Vector3 spot = placed.ToMap(new Vector3(x, 0f, z));
+                        return land.SurfaceHeight(spot.x, spot.z);
+                    }
+                }
+
+                Transform place = Group($"Temple_{temple.kind}_{i}", parent);
+                place.localPosition = placed.Place;
+                place.localRotation = Quaternion.Euler(0f, temple.heading, 0f);
+                Add($"Temple_{i}", place, placed.Mesh.Painted, ArtAssets.Temple, true);
+                Add($"Temple_flag_{i}", place, placed.Mesh.Flag, ArtAssets.Flag, false);
+                if (!placed.Mesh.Leaves.IsEmpty) Add($"Temple_leaves_{i}", place, placed.Mesh.Leaves, ArtAssets.Foliage, false);
+                foreach (Vector3 perch in placed.Mesh.Perches) Perches.Add(placed.ToMap(perch));
+                Temples.Add(placed);
+            }
         }
 
         /// <summary>Trees at their mapped places, with their measured height and crown. The terrain draws them and stops the player at their trunks.</summary>

@@ -9,7 +9,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const Pictures = [
-  ['/environment/building_atlas.png', 2048, 0.88], ['/environment/foliage.png', 1024, 0.88, 'mask'], ['/source/satellite.png', 1024, 0.9], ['/environment/sign_bus_stop.png', 1024, 0.9],
+  ['/environment/building_atlas.png', 2048, 0.88], ['/environment/foliage.png', 1024, 0.88, 'mask'], ['/source/satellite.png', 1024, 0.9], ['/environment/sign_bus_stop.png', 1024, 0.9], ['/environment/temple_atlas.png', 1024, 0.9],
   ['/environment/ground_crop.png', 1024, 0.86], ['/environment/ground_soil.png', 1024, 0.86], ['/environment/ground_dirt.png', 1024, 0.86], ['/environment/ground_scrub.png', 1024, 0.86],
   ['/environment/concrete.png', 512, 0.88], ['/environment/clouds.png', 512, 0.9], ['/environment/window_light.png', 512, 0.9], ['/environment/road_highway.png', 1024, 0.88], ['/environment/road_village.png', 1024, 0.88], ['/environment/road_lane.png', 1024, 0.88], ['/environment/rail_ballast.png', 1024, 0.88],
   ['/character/businessman_body_color.png', 1024, 0.9], ['/character/businessman_head_color.png', 1024, 0.92],
@@ -29,7 +29,8 @@ async function shrink([url, largest, quality, mask]) {
   const { data: pixels } = context.getImageData(0, 0, canvas.width, canvas.height);
   let seeThrough = 0;
   for (let i = 3; i < pixels.length; i += 4) if (pixels[i] < 255) seeThrough++;
-  const name = url.split('/').pop().replace('.png', '.jpg');
+  // "/vehicle/bus.png" becomes "vehicle_bus.jpg".
+  const name = url.replace(/^\/(vehicle|person)\//, '/$1_').split('/').pop().replace('.png', '.jpg');
   if (mask) {
     await splitPicture(url, name);
     return;
@@ -167,7 +168,8 @@ function compareSteps(model, walk, run) {
 }
 
 try {
-  if (!location.search.includes('character')) for (const picture of Pictures) await shrink(picture);
+  const more = await (await fetch('/lists/pictures.json')).json();
+  if (!location.search.includes('character')) for (const picture of [...Pictures, ...more.map(url => [url, 1024, 0.88])]) await shrink(picture);
   if (!location.search.includes('pictures')) await character();
   window.finished = 'ok';
 } catch (error) {

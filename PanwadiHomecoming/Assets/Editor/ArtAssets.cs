@@ -15,6 +15,8 @@ namespace Panwadi.EditorTools
         const string LitShader = "Universal Render Pipeline/Lit";
         // Cheaper lighting for everything that fills the screen.
         const string SimpleLitShader = "Universal Render Pipeline/Simple Lit";
+        const string UnlitShader = "Universal Render Pipeline/Unlit";
+        const string RainShader = "Panwadi/Rain";
 
         const float LeafCutoff = 0.4f;
 
@@ -43,6 +45,8 @@ namespace Panwadi.EditorTools
         });
 
         public static Material BusStopSign => Textured("BusStopSign", "sign_bus_stop");
+        public static Material Temple => Textured("Temple", "temple_atlas");
+        public static Material Flag => Textured("Flag", "temple_atlas");
         public static Material Steel => Plain("Steel", new Color(0.34f, 0.33f, 0.32f), 0.35f);
         public static Material Concrete => Textured("Concrete", "concrete");
         public static Material Cable => Plain("Cable", new Color(0.07f, 0.07f, 0.075f), 0.2f);
@@ -54,14 +58,30 @@ namespace Panwadi.EditorTools
         public static Material TerrainSurface =>
             Material("Terrain", "Universal Render Pipeline/Terrain/Lit", material => { });
 
-        public static Material Sky => Material("Sky", "Skybox/Procedural", material =>
+        /// <summary>DayCycle gives it the colours of the hour.</summary>
+        public static Material Sky => Material("Sky", "Panwadi/Village Sky", material =>
+            material.SetTexture("_Clouds", EditorAssets.Load<Texture2D>($"{EnvironmentTextures}/clouds.png")));
+
+        /// <summary>The glass of all lamps. NightLights makes it shine in the dark, without changing this material.</summary>
+        public static Material LampGlass => Material("LampGlass", UnlitShader, material => material.SetColor(BaseColor, new Color32(0xb9, 0xb9, 0xb2, 0xff)));
+
+        public static Material LampGlow => Material("LampGlow", "Panwadi/Lamp Glow", material => { });
+
+        /// <summary>Light of the rooms, added to the painted windows.</summary>
+        public static Material WindowLight => Material("WindowLight", "Panwadi/Window Light", material =>
+            material.SetTexture("_Picture", EditorAssets.Load<Texture2D>($"{EnvironmentTextures}/window_light.png")));
+
+        public static Material RainDrop => Material("RainDrop", RainShader, material => { });
+
+        /// <summary>The ring where a drop lands.</summary>
+        public static Material RainSplash => Material("RainSplash", RainShader, material =>
         {
-            material.SetFloat("_SunSize", 0.035f);
-            material.SetFloat("_AtmosphereThickness", 0.85f);
-            material.SetFloat("_Exposure", 1.15f);
-            material.SetColor("_SkyTint", new Color(0.52f, 0.5f, 0.46f));
-            material.SetColor("_GroundColor", new Color(0.6f, 0.55f, 0.47f));
+            material.SetFloat("_IsRing", 1f);
+            material.SetFloat("_Brightness", 1.3f);
         });
+
+        /// <summary>One for all birds. Their colours come with the meshes.</summary>
+        public static Material Bird => Material("Bird", "Panwadi/Bird", material => material.enableInstancing = true);
 
         public static Material Character(string part) => Material($"Businessman_{part}", LitShader, material =>
         {
@@ -83,9 +103,16 @@ namespace Panwadi.EditorTools
         {
             Configure(EnvironmentTextures, (importer, name) =>
             {
-                bool repeats = name.StartsWith("ground_") || name.StartsWith("road_") || name.StartsWith("rail_") || name.StartsWith("concrete");
+                bool repeats = name.StartsWith("ground_") || name.StartsWith("road_") || name.StartsWith("rail_") || name.StartsWith("concrete") || name.StartsWith("clouds");
                 importer.wrapMode = repeats ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
                 importer.anisoLevel = name.StartsWith("road_") || name.StartsWith("rail_") ? 6 : 2;
+                if (name.StartsWith("clouds"))
+                {
+                    // Not a colour but the thickness of the clouds. The sky stretches it a lot, which shows the blocks of a strong compression.
+                    importer.sRGBTexture = false;
+                    importer.textureCompression = TextureImporterCompression.CompressedHQ;
+                }
+
                 if (!name.StartsWith("foliage")) return;
                 importer.alphaIsTransparency = true;
                 // Without this, trees get thinner the further away they are.

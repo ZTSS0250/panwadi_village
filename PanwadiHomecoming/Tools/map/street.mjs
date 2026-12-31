@@ -38,6 +38,23 @@ export class Surroundings {
     return Math.min(Infinity, ...this.near(p).filter(({ ring }) => ring && ring !== except).map(({ ring }) => (contains(ring, p) ? 0 : Math.min(...ring.map((a, i) => distance(p, nearestOnSegment(p, a, ring[(i + 1) % ring.length])))))));
   }
 
+  /** The nearest spot on a wall: { at, away }, with a negative distance inside a house. Only sees walls that are not much further away than 3 m. */
+  nearestWall(p) {
+    let best = { at: null, away: Infinity };
+    for (const { ring } of this.near(p)) {
+      if (!ring) continue;
+      const inside = contains(ring, p);
+      let at = null, away = Infinity;
+      ring.forEach((a, i) => {
+        const on = nearestOnSegment(p, a, ring[(i + 1) % ring.length]), far = distance(p, on);
+        if (far < away) [at, away] = [on, far];
+      });
+      if (inside ? -away < best.away : away < best.away) best = { at, away: inside ? -away : away };
+    }
+
+    return best;
+  }
+
   /** Metres to the edge of the nearest road or lane, negative on it. */
   toRoad(p) {
     return Math.min(Infinity, ...this.near(p).filter(({ line }) => line).map(({ line, half }) => distance(p, nearestOnSegment(p, ...line)) - half));

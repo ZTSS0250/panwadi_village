@@ -81,6 +81,16 @@ namespace Panwadi.EditorTools
             }
         }
 
+        /// <summary>A single branch that leans out of a pot.</summary>
+        public static void AppendTwig(MeshBuffer mesh, Vector3 foot, float turn, float size)
+        {
+            float angle = turn * Mathf.Deg2Rad;
+            var outward = new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle));
+            Vector3 right = new Vector3(outward.z, 0f, -outward.x) * (size * 0.5f), up = (Vector3.up + outward * 0.35f).normalized * size;
+            mesh.AddQuad(foot - right, foot - right + up, foot + right + up, foot + right, Leaves);
+            for (int i = mesh.Normals.Count - 4; i < mesh.Normals.Count; i++) mesh.Normals[i] = (outward * 0.5f + Vector3.up).normalized;
+        }
+
         /// <summary>A tapering prism of bark.</summary>
         static void AppendLimb(MeshBuffer mesh, Vector3 from, Vector3 to, float startRadius, float endRadius, int sides)
         {

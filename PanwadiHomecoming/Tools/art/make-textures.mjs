@@ -4,10 +4,12 @@
 //   node Tools/art/make-textures.mjs highway    draw only files whose name contains "highway"
 //
 // Output: Assets/Textures/Environment/*.png and Assets/Textures/UI/*.png
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AtlasSize, buildingAtlas, windowLight, WindowLightSize } from './building-atlas.mjs';
 import { cells, clamp, cracks, fbm, hash, mix, noise, scale, smooth, writePng } from './paint.mjs';
+import { templeAtlas, TempleAtlasSize } from './temple-atlas.mjs';
 
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const envDir = path.join(project, 'Assets/Textures/Environment');
@@ -475,6 +477,8 @@ layered('concrete.png', () => {
 
 draw(path.join(envDir, 'building_atlas.png'), AtlasSize, AtlasSize, buildingAtlas);
 draw(path.join(envDir, 'window_light.png'), WindowLightSize, WindowLightSize, windowLight);
+draw(path.join(envDir, 'temple_atlas.png'), TempleAtlasSize, TempleAtlasSize, (x, y) => templeAtlas().shade(x, y));
+if ('temple_atlas.json'.includes(only)) fs.writeFileSync(path.join(envDir, 'temple_atlas.json'), `{"parts":[\n${templeAtlas().list.map(part => JSON.stringify(part)).join(',\n')}\n]}\n`);
 
 // ---------------------------------------------------------------- trees: a branch, bark, and pictures of three whole trees (layout: see TreeMesh.cs)
 

@@ -82,8 +82,44 @@ class Trunk {
   }
 }
 
+/** A vehicle under way: a box that is measured anew each time. */
+class Mover {
+  probe(x, z, away) {
+    const { part: { x: middleX, z: middleZ, heading, shape: { width, front, back, middle } } } = this, sin = Math.sin(heading), cos = -Math.cos(heading), dx = x - middleX, dz = z - middleZ;
+    const along = dx * sin + dz * cos + middle - (front - back) / 2, side = dx * cos - dz * sin, outAlong = Math.abs(along) - (front + back) / 2, outSide = Math.abs(side) - width / 2;
+    // The way out in the vehicle's own directions, then in those of the map.
+    let a = 0, s = 0, distance;
+    if (outAlong > 0 && outSide > 0) {
+      distance = Math.sqrt(outAlong * outAlong + outSide * outSide);
+      a = (Math.sign(along) * outAlong) / distance;
+      s = (Math.sign(side) * outSide) / distance;
+    } else if (outAlong > outSide) {
+      distance = outAlong;
+      a = Math.sign(along) || 1;
+    } else {
+      distance = outSide;
+      s = Math.sign(side) || 1;
+    }
+    away.x = a * sin + s * cos;
+    away.z = a * cos - s * sin;
+    return distance;
+  }
+
+  get bottom() {
+    return this.part.y - 0.5;
+  }
+
+  get top() {
+    return this.part.y + 1.7;
+  }
+}
+
 export class Solids {
   blocks = new Grid();
+  /** Vehicles under way, from traffic.js. */
+  movers = [];
+  near = [];
+  mover = [new Mover(), new Mover(), new Mover(), new Mover(), new Mover(), new Mover()];
   surfaces = new Grid();
   away = { x: 0, z: 0 };
 
@@ -94,11 +130,7 @@ export class Solids {
     this.size = Math.sqrt(heights.length);
     this.spacing = (place.east - place.west) / (this.size - 1);
 
-    for (const shape of shapes) {
-      const points = shape.p.map((value, i) => (i % 2 ? -value : value));
-      const xs = points.filter((_, i) => i % 2 === 0), zs = points.filter((_, i) => i % 2 === 1);
-      this.blocks.add(new Outline(shape.b, shape.t, points), Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
-    }
+    for (const { b: bottom, t: top, p } of shapes) this.addBlock(bottom, top, p.map((value, i) => (i % 2 ? -value : value)));
 
     for (const [x, north, radius, top] of trunks) {
       this.blocks.add(new Trunk(x, -north, radius, top), x - radius, -north - radius, x + radius, -north + radius);
@@ -117,6 +149,30 @@ export class Solids {
         { ax, az, ay: positions[a + 1], abx: bx - ax, abz: bz - az, aby: positions[b + 1] - positions[a + 1], acx: cx - ax, acz: cz - az, acy: positions[c + 1] - positions[a + 1], area },
         Math.min(ax, bx, cx), Math.min(az, bz, cz), Math.max(ax, bx, cx), Math.max(az, bz, cz));
     }
+  }
+
+  addBlock(bottom, top, points) {
+    const xs = points.filter((_, i) => i % 2 === 0), zs = points.filter((_, i) => i % 2 === 1);
+    this.blocks.add(new Outline(bottom, top, points), Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
+  }
+
+  /** All blocks around a spot: those that stand, and vehicles that pass. */
+  blocksAt(x, z) {
+    const standing = this.blocks.at(x, z);
+    let count = 0;
+    for (const vehicle of this.movers) {
+      for (let part = vehicle; part; part = part === vehicle ? vehicle.trolley : null) {
+        const dx = part.x - x, dz = part.z - z;
+        if (dx * dx + dz * dz > 80 || count >= this.mover.length) continue;
+        if (!count) {
+          this.near.length = 0;
+          for (const block of standing) this.near.push(block);
+        }
+        this.mover[count].part = part;
+        this.near.push(this.mover[count++]);
+      }
+    }
+    return count ? this.near : standing;
   }
 
   groundHeight(x, z) {
@@ -162,7 +218,7 @@ export class Solids {
   /** Height to stand on, counting blocks under any part of the feet whose top is not above `reach`. */
   floor(x, z, reach, radius) {
     let highest = this.surfaceHeight(x, z, reach);
-    for (const block of this.blocks.at(x, z)) {
+    for (const block of this.blocksAt(x, z)) {
       if (block.top <= reach && block.top > highest && block.probe(x, z, this.away) < radius) highest = block.top;
     }
 
@@ -172,7 +228,7 @@ export class Solids {
   /** Lowest underside above `head`, for bumping into a roof while jumping. */
   ceiling(x, z, head, radius) {
     let lowest = Infinity;
-    for (const block of this.blocks.at(x, z)) {
+    for (const block of this.blocksAt(x, z)) {
       if (block.bottom >= head && block.bottom < lowest && block.probe(x, z, this.away) < radius) lowest = block.bottom;
     }
 
@@ -183,7 +239,7 @@ export class Solids {
   pushOut(point, radius, bottom, top) {
     for (let round = 0; round < 5; round++) {
       let clear = true;
-      for (const block of this.blocks.at(point.x, point.z)) {
+      for (const block of this.blocksAt(point.x, point.z)) {
         if (block.top <= bottom || block.bottom >= top) continue;
 
         const overlap = radius - block.probe(point.x, point.z, this.away);
@@ -202,7 +258,7 @@ export class Solids {
   /** Whether a ball at this point touches the ground or a block. */
   touches(x, y, z, radius) {
     if (y - radius < this.surfaceHeight(x, z, y + radius)) return true;
-    for (const block of this.blocks.at(x, z)) {
+    for (const block of this.blocksAt(x, z)) {
       if (y + radius > block.bottom && y - radius < block.top && block.probe(x, z, this.away) < radius) return true;
     }
 

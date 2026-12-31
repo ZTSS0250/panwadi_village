@@ -158,6 +158,19 @@ namespace Panwadi.EditorTools
             public float trunk;
         }
 
+        /// <summary>That the village has a few temples is known. Which kind and where is a guess unless "verified" says otherwise.</summary>
+        [Serializable]
+        public sealed class Temple
+        {
+            /// <summary>hall, dome, porch or wayside, see TempleMesh.</summary>
+            public string kind;
+            public float x;
+            public float z;
+            /// <summary>Where the front looks, in degrees clockwise from north.</summary>
+            public float heading;
+            public bool verified;
+        }
+
         [Serializable]
         public sealed class Landmark
         {
@@ -193,6 +206,7 @@ namespace Panwadi.EditorTools
         /// <summary>Two numbers for each wire: the poles it joins.</summary>
         public int[] wires;
         public TreePlatform[] treePlatforms;
+        public Temple[] temples;
         public Field[] fields;
         /// <summary>Four numbers for each tree: metres east, metres north, height and radius of the crown.</summary>
         public float[] trees;
@@ -207,7 +221,7 @@ namespace Panwadi.EditorTools
 
             var map = JsonUtility.FromJson<MapSource>(File.ReadAllText(path));
             if (map.buildings == null || map.buildings.Length == 0) throw new InvalidDataException($"{path} contains no buildings.");
-            if (map.ground == null || map.trees == null || map.fields == null || map.ponds == null || map.underpasses == null || map.poles == null || map.wires == null || map.treePlatforms == null) throw new InvalidDataException($"{path} is from an older version. Run: node Tools/map/build-map.mjs");
+            if (map.ground == null || map.trees == null || map.fields == null || map.ponds == null || map.underpasses == null || map.poles == null || map.wires == null || map.treePlatforms == null || map.temples == null) throw new InvalidDataException($"{path} is from an older version. Run: node Tools/map/build-map.mjs");
             return map;
         }
 

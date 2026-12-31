@@ -25,7 +25,9 @@ const Downloads = {
   // The C# compiler for the export stage.
   'roslyn.zip': ['https://api.nuget.org/v3-flatcontainer/microsoft.net.compilers.toolset/4.14.0/microsoft.net.compilers.toolset.4.14.0.nupkg', 'aa732c2d3dd84389ea14368a4f5ffb044701179e'],
   'esbuild.tgz': ['https://registry.npmjs.org/@esbuild/win32-x64/-/win32-x64-0.28.2.tgz'],
-  'three.tgz': ['https://registry.npmjs.org/three/-/three-0.188.0.tgz']
+  'three.tgz': ['https://registry.npmjs.org/three/-/three-0.188.0.tgz'],
+  // Only for vehicles.mjs and people.mjs, which make the light models.
+  'meshoptimizer.tgz': ['https://registry.npmjs.org/meshoptimizer/-/meshoptimizer-1.3.0.tgz']
 };
 const Icons = ['ui_ring.png', 'ui_run.png', 'ui_jump.png', 'ui_pause.png'];
 
@@ -40,7 +42,7 @@ async function tools() {
     if (sha1 && createHash('sha1').update(fs.readFileSync(file)).digest('hex') !== sha1) throw new Error(`${name} is damaged. Delete it and try again.`);
   }
 
-  for (const [archive, folder] of [['aapt2.jar', 'aapt2'], ['roslyn.zip', 'roslyn'], ['esbuild.tgz', 'esbuild'], ['three.tgz', 'node_modules/three']]) {
+  for (const [archive, folder] of [['aapt2.jar', 'aapt2'], ['roslyn.zip', 'roslyn'], ['esbuild.tgz', 'esbuild'], ['three.tgz', 'node_modules/three'], ['meshoptimizer.tgz', 'node_modules/meshoptimizer']]) {
     if (fs.existsSync(inWork(folder))) continue;
     fs.mkdirSync(inWork(folder), { recursive: true });
     run('C:/Windows/System32/tar.exe', ['-xf', inWork('dl', archive), '-C', inWork(folder), ...(archive.endsWith('.tgz') ? ['--strip-components=1'] : [])]);
@@ -67,6 +69,13 @@ function page() {
   fs.copyFileSync(path.join(preview, 'src/index.html'), inWork('www/index.html'));
   fs.copyFileSync(path.join(preview, 'LICENSES.txt'), inWork('www/LICENSES.txt'));
   for (const name of ['Settings/daylight.json', 'Models/Village/birds.json']) fs.copyFileSync(path.join(project, 'Assets', name), inWork('www', path.basename(name)));
+  fs.writeFileSync(inWork('www/traffic.json'), JSON.stringify(JSON.parse(fs.readFileSync(path.join(project, 'Assets/Maps/panwadi_map.json'), 'utf8')).traffic));
+  // Vehicles and people. Their pictures come from the stage "bake".
+  for (const [folder, list, prefix] of [['Vehicles', 'vehicles', 'vehicle'], ['People', 'people', 'person']]) {
+    const models = path.join(project, 'Assets/Models', folder), names = fs.readdirSync(models).filter(name => name.endsWith('.bytes')).map(name => path.basename(name, '.bytes'));
+    for (const name of names) fs.copyFileSync(path.join(models, `${name}.bytes`), inWork('www', name === 'movements' ? 'movements.bin' : `${prefix}_${name}.bin`));
+    fs.writeFileSync(inWork(`www/${list}.json`), JSON.stringify(names.filter(name => name !== 'movements')));
+  }
   // Old enough for phones whose WebView has not been updated for years.
   run(inWork('esbuild/esbuild.exe'), [path.join(preview, 'src/main.js'), '--bundle', '--minify', '--format=iife', '--target=chrome66', '--legal-comments=none', '--log-level=warning', `--outfile=${inWork('www/game.js')}`],
     { NODE_PATH: inWork('node_modules') });

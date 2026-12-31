@@ -70,7 +70,73 @@ Light, weather and birds
 - Clouds, stars, rain, lamps, lit windows and all birds were drawn and modelled for this app. The path of the sun is
   worked out for the place of the village and for December.
 
-CHARACTER AND ANIMATIONS
+VEHICLES
+All models are under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ , and were changed: turned, scaled, wheels
+separated, simplified, paint made changeable, lettering, badges and number plates removed or painted over.
+- "Tractor" by le0tard, https://sketchfab.com/3d-models/tractor-278fc1e0516c401eba358d3aa2e55635 , roof left out, made
+  narrower
+- "Generic passenger car pack" by Comrade1280,
+  https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5 , three cars taken out
+  of the pack, mirrored to right-hand drive, lettering painted over
+- "Hindustan Ambassador" by rSquare,
+  https://sketchfab.com/3d-models/hindustan-ambassador-a84ef7126b2b43adb7b4b28a4d42e5fb
+- "Urban '10 - Low poly model" by Daniel Zhabotinsky,
+  https://sketchfab.com/3d-models/urban-10-low-poly-model-2866efdfa943484391ef8313768e074d , mirrored to right-hand
+  drive
+- "Bolero" by Waseem Kadri, https://sketchfab.com/3d-models/bolero-9f1e594c45e24012b50992bbfeeecda0 , badge and
+  lettering removed
+- "Autorikshaw - Indian Tuk Tuk" by bhagathartworks,
+  https://sketchfab.com/3d-models/autorikshaw-indian-tuk-tuk-5775d012693741008acff9dad410e92d
+- "Auto Rickshaw" by rSquare, https://sketchfab.com/3d-models/auto-rickshaw-44776bcb34e04c1a8b9c18a70376304e , name
+  and number plate painted over
+- "Karosa C734" by Jan Bláha (swifterik), https://sketchfab.com/3d-models/karosa-c734-21262813724e401b88333d381c4626f7
+  , mirrored, seats left out, lettering and number plates painted over
+- "Chevrolet Jumbo Truck" by Medhatelo,
+  https://sketchfab.com/3d-models/chevrolet-jumbo-truck-27a0aaa34e7d4ea7877393178d82b01c , some parts and the
+  lettering removed
+- "Indian Truck" by AFJAL ANSARI, https://sketchfab.com/3d-models/indian-truck-8c7650b96d6846de8cc54391ab16cf20 ,
+  badge and maker's lettering removed, number plates painted over, a second version painted blue
+- "LCT 3000 '07- Low poly model" by Daniel Zhabotinsky,
+  https://sketchfab.com/3d-models/lct-3000-07-low-poly-model-3be03b6a43aa41898c9ca806b8787052
+- "Kei Truck" by grs (sgrosjean), https://sketchfab.com/3d-models/kei-truck-13dc5e2aad2e4d00af57e8d99d7095e9 ,
+  mirrored, door closed
+- "RX115" by e-restrepo1114, https://sketchfab.com/3d-models/rx115-c05d91c775e947c5afa27197db08687a
+- "pulsar 135 ls" by e-restrepo1114, https://sketchfab.com/3d-models/pulsar-135-ls-36d04d99171e4d59b540c25d8650dbd5 ,
+  lettering and badges painted over
+- "Low Poly Vespa" by Benji (benjaminghysDAE),
+  https://sketchfab.com/3d-models/low-poly-vespa-6be668d69aac458bbc5aa87f5c146d8b , lettering and number plate painted
+  over
+- The trolley was modelled for this app.
+
+SOUNDS
+All recordings were cut, filtered and made equally loud.
+Under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ , changed
+- "sparrows.wav" by ERH, https://freesound.org/people/ERH/sounds/30338/
+- "Common Myna (Acridotheres tristis), sound 969993" by ginko14, https://www.inaturalist.org/observations/207563143
+- "Bus horn long.wav" by arundasstp, https://freesound.org/people/arundasstp/sounds/403981/
+- "Night Sounds in Orissa Village" by Calcuttan, https://freesound.org/people/Calcuttan/sounds/186698/
+Under CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+- "Rose-ringed Parakeet (Psittacula krameri), sound 1812772" by Richard Ashwell,
+  https://www.inaturalist.org/observations/343787229
+- "Rose-ringed Parakeet (Psittacula krameri), sound 168157" by Pranav Chandra Bose,
+  https://www.inaturalist.org/observations/70436963
+- "kaak.wav" by Calcuttan, https://freesound.org/people/Calcuttan/sounds/136259/
+- "Some dogs barking close to a road in Anatolia (Turkey)" by felix.blume,
+  https://freesound.org/people/felix.blume/sounds/166489/
+- "Rooster - Crow 2 - 96kHz.wav" by JarredGibb, https://freesound.org/people/JarredGibb/sounds/233160/
+- "Rooster crow" by jsbarrett, https://freesound.org/people/jsbarrett/sounds/200339/
+- "tractor idle engine motor close1.flac" by kyles, https://freesound.org/people/kyles/sounds/637883/
+- "05_motorbike_125_idle" by 16HPanskaFantys_Tomas, https://freesound.org/people/16HPanskaFantys_Tomas/sounds/499236/
+- "auto horn honk real nice and throaty motorcycle pass medium speed deep India.flac" by kyles,
+  https://freesound.org/people/kyles/sounds/451320/
+- "Louisiana Rain 1.wav" by uberhuberman, https://freesound.org/people/uberhuberman/sounds/21189/
+- "thunder.mp3" by pyer75, https://freesound.org/people/pyer75/sounds/191992/
+- "NM-Mejor-Lado-Thunder-01.wav" by aaronstar, https://freesound.org/people/aaronstar/sounds/194849/
+- "Bells at a Hindu temple 1" by barryshamir, https://freesound.org/people/barryshamir/sounds/876447/
+- "footsteps sneakers gravel dirt walk gritty bright.flac" by kyles, https://freesound.org/people/kyles/sounds/637557/
+
+CHARACTERS AND ANIMATIONS
+The businessman, the villagers and their movements, changed: simplified, clothes made changeable
 Microsoft Rocketbox Avatar Library, https://github.com/microsoft/Microsoft-Rocketbox
 
 MIT License

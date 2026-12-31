@@ -12,8 +12,13 @@ const server = await serve({
   '/environment/': path.join(project, 'Assets/Textures/Environment'),
   '/source/': path.join(project, 'Tools/map/source'),
   '/character/': path.join(project, 'Assets/Textures/Characters/Businessman'),
+  '/vehicle/': path.join(project, 'Assets/Textures/Vehicles'),
+  '/person/': path.join(project, 'Assets/Textures/People'),
+  '/lists/': temporary,
   '/model/': path.join(project, 'Assets/Models/Characters/Businessman')
 }, output);
+const picturesIn = folder => fs.readdirSync(path.join(project, 'Assets/Textures', folder)).filter(name => name.endsWith('.png'));
+fs.writeFileSync(path.join(temporary, 'pictures.json'), JSON.stringify([...picturesIn('Vehicles').map(name => `/vehicle/${name}`), ...picturesIn('People').map(name => `/person/${name}`)]));
 const chrome = await openChrome(path.join(temporary, `chrome-bake-${only}`));
 await chrome.send('Page.navigate', { url: `${server.url}/tools/bake.html?${only}` });
 let finished;

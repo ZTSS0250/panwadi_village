@@ -15,7 +15,7 @@ namespace Panwadi.EditorTools
         public static readonly Color SoftWhite = new Color(1f, 1f, 1f, 0.85f);
 
         /// <summary>Both menus say what is not real. Keep in step with src/index.html of the phone preview.</summary>
-        const string Guessed = "Guessed or worked out: many lanes and which of them are paved, exact bus stop, number of floors, looks, roofs and doors of houses, power poles, platforms around trees, kinds of trees";
+        const string Guessed = "Guessed or worked out: many lanes and which of them are paved, exact bus stop, number of floors, looks, roofs and doors of houses, power poles and lamps, platforms around trees, kinds of trees";
         const int UiLayer = 5;
 
         static Font Font => Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -91,14 +91,14 @@ namespace Panwadi.EditorTools
         /// <summary>Says which parts of the village are guesses. Two lines.</summary>
         public static RectTransform CreateGuessedNote(Transform parent) => CreateSmallPrint("Guessed", parent, Guessed).rectTransform;
 
-        public static Button CreateButton(string name, Transform parent, string label, Color color)
+        public static Button CreateButton(string name, Transform parent, string label, Color color, int labelSize = 42)
         {
             Image image = CreateImage(name, parent, Rounded, color, true);
             image.type = Image.Type.Sliced;
             image.pixelsPerUnitMultiplier = 0.35f;
             var button = image.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
-            CreateText("Label", image.transform, label, 42, Color.white, FontStyle.Bold).rectTransform.Fill();
+            CreateText("Label", image.transform, label, labelSize, Color.white, FontStyle.Bold).rectTransform.Fill();
             return button;
         }
 

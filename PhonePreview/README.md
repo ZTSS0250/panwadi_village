@@ -22,7 +22,7 @@ A newer version installs over an older one and keeps the settings.
 - Birds: flocks of parakeets and egrets, pigeons, kites, crows, mynas and sparrows that fly up when he comes near
 - Two buttons in the pause menu choose the time and the weather.
 
-The Unity side of these additions is not finished yet.
+The source files in this folder are newer than the app: they belong to the unfinished version 0.7. [HANDOVER.md](../HANDOVER.md) says what works and what does not. The files of 0.6 are kept under the Git tag `v0.6`.
 
 | You see | Do this |
 |---|---|

@@ -70,7 +70,7 @@ export async function openChrome(profile, log = console.log, flags = []) {
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     waiting.set(++lastId, { resolve, reject });
     // A page that is reloading never answers.
-    setTimeout(() => reject(new Error(`${method}: no answer`)), 15000).unref();
+    setTimeout(() => reject(new Error(`${method}: no answer`)), 60000).unref();
     socket.send(JSON.stringify({ id: lastId, method, params }));
   });
   await send('Runtime.enable');

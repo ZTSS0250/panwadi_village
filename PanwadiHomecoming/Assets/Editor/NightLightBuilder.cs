@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Panwadi.EditorTools
 {
     /// <summary>
-    /// What shines at night: lamps on some of the power poles, bulbs above doors, and the light of the rooms behind the windows.
+    /// What shines at night: lamps on some of the power poles, bulbs above doors and in temples, and the light of the rooms behind the windows.
     /// Which poles and which houses have light is invented.
     /// </summary>
     static class NightLightBuilder
@@ -34,6 +34,7 @@ namespace Panwadi.EditorTools
             MeshBuffer holders = new MeshBuffer(), glass = new MeshBuffer();
             AppendStreetLamps(holders, glass, map, land);
             foreach (House house in houses) AppendDoorLamp(holders, glass, house);
+            foreach (MapPrefabBuilder.PlacedTemple temple in MapPrefabBuilder.Temples) AppendTempleLamps(glass, temple);
             MapPrefabBuilder.AddFlat("Lamps_holders", parent, holders, ArtAssets.Steel, false);
             MeshRenderer lampGlass = MapPrefabBuilder.AddFlat("Lamps_glass", parent, glass, ArtAssets.LampGlass, false);
 
@@ -98,6 +99,16 @@ namespace Panwadi.EditorTools
             holders.AddBox(bulb - forward * (away * 0.5f) + Vector3.up * 0.06f, right * 0.03f, Vector3.up * 0.022f, forward * (away * 0.5f));
             glass.AddBox(bulb, right * 0.032f, Vector3.up * 0.045f, forward * 0.032f);
             Lamps.Add(new Lamp { Position = bulb + forward * 0.05f, Reach = DoorReach });
+        }
+
+        /// <summary>The bulbs and oil lamps that belong to a temple. MapPrefabBuilder has built the temples before.</summary>
+        static void AppendTempleLamps(MeshBuffer glass, MapPrefabBuilder.PlacedTemple temple)
+        {
+            MeshBuffer own = temple.Mesh.Glass;
+            int first = glass.Vertices.Count;
+            for (int i = 0; i < own.Vertices.Count; i++) glass.AddVertex(temple.ToMap(own.Vertices[i]), temple.Turn(own.Normals[i]), own.Uvs[i]);
+            foreach (int corner in own.Triangles) glass.Triangles.Add(first + corner);
+            foreach (Lamp lamp in temple.Mesh.Lamps) Lamps.Add(new Lamp { Position = temple.ToMap(lamp.Position), Reach = lamp.Reach });
         }
 
         /// <summary>Pictures of the light, a little in front of the painted windows.</summary>

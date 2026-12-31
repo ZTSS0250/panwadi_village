@@ -9,11 +9,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { areaOf, boxAround, centreOf, clipLine, clockwise, contains, crossingsOf, distance, distanceToLine, firstMetres, isInside, lengthOf, nearestOnLine, partAround, runsAlong, subdivide, withoutFolds } from './geometry.mjs';
+import { areaOf, boxAround, centreOf, clipLine, clockwise, contains, crossingsOf, distance, distanceToLine, firstMetres, isInside, lengthOf, nearestOnLine, nearestOnSegment, partAround, runsAlong, subdivide, withoutFolds } from './geometry.mjs';
 import { flowing, Land } from './land.mjs';
 import { findLanes, fitRoad } from './lanes.mjs';
+import { placeTemples, placeWaysideShrines, templeOutline } from './life.mjs';
 import { drawPlan } from './plan.mjs';
 import { joinPoles, placePoles, placeTreePlatforms, Surroundings, yardsOf } from './street.mjs';
+import { along, drivingLine, meetings, parkVehicles, RoadNetwork, roomToTheLeft } from './traffic.mjs';
 import { keepOff, placeTrees, trunkRadius } from './trees.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -284,8 +286,19 @@ const fields = read('source/fields.geojson').features.map(({ geometry, propertie
 const mapped = read('source/trees.geojson').features.map(({ geometry, properties: { height, crownRadius } }) => ({ at: fromGeoJson(geometry.coordinates), height, crownRadius }));
 const busStop = landmarks.find(({ id }) => id === 'bus_stop');
 if (!busStop) throw new Error('village.json needs the entry "bus_stop", because the game starts there. Move or rename it, but do not delete it.');
+const rings = houses.map(house => house.ring);
+const temples = placeTemples({
+  wishes: village.temples, ways: roads.filter(({ type }) => type !== 'trunk' && type !== 'track'), trees: mapped, settlements, heightAt: p => land.heightAt(p),
+  isBlocked: p => contains(pondFull, p) || waterways.some(({ points, width }) => distanceToLine(p, points) < width / 2 + riverBank + 2),
+  surroundings: new Surroundings({
+    houses: rings, roads: [...roads, ...railways.map(({ points }) => ({ points, width: 24 }))],
+    spots: [...doorways.map(({ inFront }) => ({ at: inFront, reach: 2.6 })), { at: [busStop.x, busStop.z], reach: 14 }, ...[...levelCrossings, ...underpasses].map(({ at }) => ({ at, reach: 20 }))]
+  })
+});
+// Trees, poles, wires and yards treat a temple like a house.
+const templeRings = temples.map(temple => templeOutline(temple, 0.4));
 const trees = placeTrees({
-  trees: mapped, bounds, outlines: [...houses.map(house => house.ring), pondNow],
+  trees: mapped, bounds, outlines: [...rings, ...templeRings, pondNow],
   lines: [...roads.map(keepOff.road), ...railways.map(keepOff.railway), ...waterways.map(keepOff.water)],
   spots: [...doorways.map(({ inWall }) => keepOff.door(inWall)), { at: [busStop.x, busStop.z], reach: 6 }, ...underpasses.map(({ at }) => ({ at, reach: 15 }))]
 });
@@ -293,22 +306,65 @@ console.log(`Trees: ${trees.placed.length} of ${mapped.length} placed, ${trees.m
 
 // ---------------------------------------------------------------- poles, platforms and yards
 
-const rings = houses.map(house => house.ring);
 const placed = placePoles(roads.filter(({ type, paved }) => type !== 'trunk' && type !== 'track' && (type !== 'lane' || paved)), new Surroundings({
-  houses: [...rings, pondFull], roads: [...roads, ...waterways.map(({ points, width }) => ({ points, width: width + 2 * riverBank }))],
+  houses: [...rings, ...templeRings, pondFull], roads: [...roads, ...waterways.map(({ points, width }) => ({ points, width: width + 2 * riverBank }))],
   spots: [...doorways.map(({ inWall }) => ({ at: inWall, reach: 1.6 })), { at: [busStop.x, busStop.z], reach: 7 }, ...[...levelCrossings, ...underpasses].map(({ at }) => ({ at, reach: 16 })), ...trees.placed.map(({ at }) => ({ at, reach: 1 }))]
 }), settlements);
 // Wires neither touch the roofs of high houses nor cross the wires of the railway.
-const highThings = [...houses.filter(({ floors }) => floors > 1).map(({ ring }) => [...ring, ring[0]]), ...railways.map(({ points }) => points)];
+const highThings = [...[...houses.filter(({ floors }) => floors > 1).map(({ ring }) => ring), ...templeRings].map(ring => [...ring, ring[0]]), ...railways.map(({ points }) => points)];
 const farthestHouse = 12; // metres that a cable from a pole to a house may be long, see BuildPowerLines in MapPrefabBuilder.cs
 const { poles, wires } = joinPoles(placed, (a, b) => highThings.some(line => crossingsOf([a, b], line).length), pole => houses.some(({ ring, centre }) => distance(centre, pole) < 40 && distanceToLine(pole, [...ring, ring[0]]) < farthestHouse));
 const post = (at, width) => ({ points: [at, [at[0] + 0.01, at[1]]], width });
 const postsAndRoads = [...roads, ...poles.map(at => post(at, 0.5))];
-const street = new Surroundings({ houses: rings, roads: postsAndRoads, spots: doorways.map(({ inFront }) => ({ at: inFront, reach: 3.5 })) });
+const street = new Surroundings({ houses: [...rings, ...templeRings], roads: postsAndRoads, spots: doorways.map(({ inFront }) => ({ at: inFront, reach: 3.5 })) });
 const treePlatforms = placeTreePlatforms(trees.placed, houses, street);
-const yards = new Surroundings({ houses: rings, roads: [...postsAndRoads, ...trees.placed.map(({ at, crownRadius }) => post(at, 2 * trunkRadius(crownRadius)))] });
+temples.push(...placeWaysideShrines(treePlatforms, roads, village.waysideShrines));
+
+// Everything upright that vehicles have to keep away from, thin things as small squares.
+const squareAround = ([x, z], half) => [[x - half, z - half], [x - half, z + half], [x + half, z + half], [x + half, z - half]];
+const obstacles = new Surroundings({ houses: [...rings, ...templeRings, ...poles.map(at => squareAround(at, 0.12)), ...trees.placed.map(({ at, crownRadius }) => squareAround(at, trunkRadius(crownRadius))), ...treePlatforms.map(({ at, radius }) => squareAround(at, radius * 0.9))], roads: [] });
+const network = new RoadNetwork(roads.filter(({ type, width }) => type !== 'track' && (type !== 'lane' || width > 2.1)));
+const routes = village.traffic.map(({ stops, isFast = false, ...rest }) => ({ ...rest, isFast, ...drivingLine(network.route(stops, ({ type }) => type !== 'lane'), { obstacles, shift: isFast ? 3.6 : 0 }) }));
+const drivenWays = routes.map(({ points }) => ({ points, width: 2.2 }));
+
+const parked = parkVehicles({
+  wishes: village.parked, houses, roads: roads.filter(({ type }) => type !== 'track' && type !== 'lane'), settlements, heightAt: p => land.heightAt(p),
+  surroundings: new Surroundings({
+    houses: [...rings, ...templeRings, pondFull], roads: [...postsAndRoads, ...drivenWays, ...trees.placed.map(({ at, crownRadius }) => post(at, 2 * trunkRadius(crownRadius)))],
+    spots: [...doorways.map(({ inFront }) => ({ at: inFront, reach: 1.1 })), ...treePlatforms.map(({ at, radius }) => ({ at, reach: radius + 0.4 })), { at: [busStop.x, busStop.z], reach: 4.5 }, ...[...levelCrossings, ...underpasses].map(({ at }) => ({ at, reach: 14 }))]
+  })
+});
+const yards = new Surroundings({ houses: [...rings, ...templeRings], roads: [...postsAndRoads, ...drivenWays, ...parked.map(({ at }) => post(at, 2.4)), ...trees.placed.map(({ at, crownRadius }) => post(at, 2 * trunkRadius(crownRadius)))] });
 const pavedShare = roads.filter(road => road.paved).reduce((sum, road) => sum + lengthOf(road.points), 0) / roads.filter(road => road.type === 'lane').reduce((sum, road) => sum + lengthOf(road.points), 0);
 console.log(`Invented: ${poles.length} power poles with ${wires.length} spans of wire, ${treePlatforms.length} platforms around trees, ${Math.round(pavedShare * 100)} % of the lanes paved.`);
+
+// ---------------------------------------------------------------- traffic
+
+const driven = routes.map(route => {
+  const line = thinned(route);
+  return { ...line, room: roomToTheLeft(line.points, obstacles) };
+}), { narrows, waits, joins } = meetings(driven);
+const traffic = {
+  routes: routes.map(({ name, every, kinds, halt, isFast }, i) => ({
+    name, every, kinds: Object.keys(kinds), shares: Object.values(kinds), isFast, halt: halt ? round(along(driven[i].points, halt.at).travelled) : -1, haltSeconds: halt?.seconds ?? 0,
+    points: flat(driven[i].points), limits: driven[i].limits, room: driven[i].room, waits: waits[i].map(({ zone, from, to }) => ({ zone, from: round(from), to: round(to) }))
+  })),
+  narrows: narrows.map(({ conflicts }) => ({ conflicts: conflicts.flat() })),
+  joins: joins.map(({ stop, at, ...rest }) => ({ ...rest, stop: round(stop), at: round(at) })),
+  parked: parked.map(({ kind, at, heading }) => ({ kind, x: round(at[0]), z: round(at[1]), heading: round(heading) }))
+};
+console.log(`Traffic: ${traffic.routes.length} ways for vehicles with ${traffic.routes.reduce((sum, { limits }) => sum + limits.length, 0)} points, ${traffic.narrows.length} narrow places and ${joins.length} places where they join; ${parked.length} parked vehicles.`);
+
+/** Leaves out points on straight parts, but keeps one where the speed changes and one at least every 40 m. */
+function thinned({ points, limits }) {
+  const kept = [0];
+  for (let i = 1; i < points.length; i++) {
+    const from = kept.at(-1), isLast = i === points.length - 1;
+    const isStraight = !isLast && limits[i + 1] === limits[from] && i + 1 - from < 27 && points.slice(from + 1, i + 1).every(p => distance(p, nearestOnSegment(p, points[from], points[i + 1])) < 0.05);
+    if (!isStraight) kept.push(i);
+  }
+  return { points: kept.map(i => points[i].map(round)), limits: kept.map(i => limits[i]) };
+}
 
 // ---------------------------------------------------------------- output
 
@@ -327,6 +383,8 @@ const map = {
   buildings: houses.map(house => ({ points: flat(house.ring), floors: house.floors, oldLook: house.oldLook, ...(house.roof && { roof: house.roof }), door: house.door ? house.door.map(round) : [], open: openWalls(house), yard: yardsOf(house.ring, yards) })),
   poles: flat(poles), wires: wires.flat(),
   treePlatforms: treePlatforms.map(({ at, radius, crownRadius }) => ({ x: round(at[0]), z: round(at[1]), radius, trunk: round(trunkRadius(crownRadius)) })),
+  temples: temples.map(({ kind, at, heading, verified }) => ({ kind, x: round(at[0]), z: round(at[1]), heading: round(heading), verified })),
+  traffic,
   fields: fields.map(field => ({ ...field, points: flat(field.points) })),
   trees: trees.placed.flatMap(({ at, height, crownRadius }) => [...at, height, crownRadius].map(round)),
   landmarks,

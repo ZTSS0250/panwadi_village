@@ -1,0 +1,138 @@
+{
+  "vehicles": [
+    {
+      "kind": "tractor", "file": "tractor.glb", "turn": -90, "length": 3.45, "stretch": [0.86, 1, 1], "picture": 768,
+      "drop": ["roof_roofM_0", "roofbeams_roofM_0"],
+      "paint": { "*": { "tint": true, "hue": "#8c2f2c", "shine": 0.5, "light": 1.25 } },
+      "wheels": [{ "name": "front", "nodes": ["frontTire"] }, { "name": "rear", "nodes": ["backTire"] }],
+      "triangles": { "body": [5000, 700], "wheel": [1100, 90] },
+      "shape": { "hitch": 0.85 },
+      "colours": ["#a5201c", "#1d4f9c", "#a5201c", "#2f7a34"]
+    },
+    {
+      "kind": "trolley", "built": "trolley", "picture": 640,
+      "paint": { "paint": { "tint": true, "gloss": 0.25 }, "tyre": { "gloss": 0.02 }, "straw": { "gloss": 0 }, "inside": { "gloss": 0.05 } },
+      "wheels": [{ "name": "wheel", "nodes": ["wheel"] }],
+      "extras": [{ "name": "load", "nodes": ["load"] }, { "name": "leg", "nodes": ["leg"] }],
+      "triangles": { "body": [1400, 260], "wheel": [500, 90] },
+      "shape": { "pull": 3.25, "front": 1.85, "width": 2.1 },
+      "colours": ["#1f5fa8", "#b3261e", "#c4611a", "#2f7d3b"]
+    },
+    {
+      "kind": "hatchback", "share": 3, "file": "hatchback.glb",
+      "paint": { "Body_1": { "tint": true, "hue": "#ffff00", "shine": 0.75, "gloss": 0.2 }, "Optics_1": { "gloss": 0.8, "cell": 120 } },
+      "wheels": [{ "name": "wheel", "nodes": ["wheel_FL", "wheel_FR"], "also": ["wheel_RL", "wheel_RR"] }],
+      "triangles": { "body": [4000, 700], "wheel": [420, 60] },
+      "colours": ["#e9e9e6", "#b9bcbf", "#a81f1c", "#e9e9e6", "#2b3a55", "#6d7276", "#8a6a4a"]
+    },
+    {
+      "kind": "compact", "as": "hatchback", "share": 2, "file": "compact.glb",
+      "paint": { "Body": { "tint": true, "hue": "#00d5ff", "shine": 0.75, "gloss": 0.2 }, "Optics": { "gloss": 0.8, "cell": 120 } },
+      "wheels": [{ "name": "wheel", "nodes": ["wheel_FL", "wheel_FR"], "also": ["wheel_RL", "wheel_RR"] }],
+      "triangles": { "body": [4000, 700], "wheel": [420, 60] },
+      "colours": ["#e9e9e6", "#b9bcbf", "#c7b21a", "#a81f1c", "#e9e9e6", "#3b6ea5"]
+    },
+    {
+      "kind": "ambassador", "as": "hatchback", "share": 0.7, "file": "ambassador.glb",
+      "paint": { "blinn1": { "tint": true, "hue": "#0f3005", "shine": 0.7, "gloss": 0.2, "light": 1.3 } },
+      "wheels": [{ "name": "wheel", "nodes": ["wheel_FL", "wheel_FR"], "also": ["wheel_RL", "wheel_RR"] }],
+      "triangles": { "body": [5000, 800], "wheel": [420, 60] },
+      "colours": ["#ece9df", "#ece9df", "#d9d3bf"]
+    },
+    {
+      "kind": "suv", "share": 2, "file": "suv.glb",
+      "paint": { "dust_body": { "tint": true, "shine": 0.75 }, "dust_headlights": { "gloss": 0.8, "cell": 110 } },
+      "wheels": [{ "name": "wheel", "nodes": ["wheel_FL", "wheel_FR"], "also": ["wheel_RL", "wheel_RR"] }],
+      "triangles": { "body": [6000, 900], "wheel": [600, 60] },
+      "colours": ["#eeeeeb", "#eeeeeb", "#9a9da0", "#2a2c2f", "#7d3a22", "#b9bcbf"]
+    },
+    {
+      "kind": "muv", "as": "suv", "share": 4, "file": "muv.glb", "picture": 768,
+      "paint": { "car": { "tint": true, "hue": "white", "shine": 0.65, "gloss": 0.35 } },
+      "wheels": [{ "name": "wheel", "nodes": ["wheel_FL", "wheel_FR"], "also": ["wheel_RL", "wheel_RR"] }],
+      "triangles": { "body": [6500, 1000], "wheel": [520, 60] },
+      "colours": ["#f0f0ec", "#f0f0ec", "#c3c6c8", "#f0f0ec", "#8d9194"]
+    },
+    {
+      "kind": "jeep", "as": "suv", "share": 1.4, "file": "jeep.glb",
+      "paint": { "Body_3": { "tint": true, "hue": "#2c3a05", "shine": 0.6, "gloss": 0.15, "light": 1.3 }, "Optics_3": { "gloss": 0.8, "cell": 110 } },
+      "wheels": [{ "name": "wheel", "nodes": ["wheel_FL", "wheel_FR"], "also": ["wheel_RL", "wheel_RR"] }],
+      "triangles": { "body": [3900, 700], "wheel": [420, 60] },
+      "colours": ["#1c1d1f", "#8f1d1b", "#e6e6e2", "#3f4a34", "#4d545c"]
+    },
+    {
+      "kind": "rickshaw", "as": "auto", "share": 2, "file": "rickshaw.glb", "picture": 768,
+      "paint": { "auto": { "gloss": 0.25 } },
+      "wheels": [{ "name": "wheel", "nodes": ["wheel_RL", "wheel_RR"] }, { "name": "front", "nodes": ["wheel_front"], "sides": 1 }],
+      "triangles": { "body": [6000, 900], "wheel": [300, 60] }
+    },
+    {
+      "kind": "autolpg", "as": "auto", "share": 1, "file": "autolpg.glb", "picture": 512,
+      "paint": { "auto": { "tint": true, "hue": "#ffdd00", "gloss": 0.15, "shine": 0.45 } },
+      "wheels": [{ "name": "wheel", "nodes": ["wheel_RL", "wheel_RR"] }, { "name": "front", "nodes": ["wheel_front"], "sides": 1 }],
+      "triangles": { "body": [5000, 800], "wheel": [330, 60] },
+      "colours": ["#d6a013", "#2c7440"]
+    },
+    {
+      "kind": "bus", "file": "bus.glb", "picture": 1024,
+      "paint": { "Glass": { "isGlass": true }, "bake_outside": { "tint": true, "hue": "#2f62b5", "shine": 0.55, "gloss": 0.5 }, "bake_misc": { "gloss": 0.15 } },
+      "wheels": [{ "name": "wheel", "nodes": ["wheel_FL", "wheel_FR"], "also": ["wheel_RL", "wheel_RR"] }],
+      "triangles": { "body": [7000, 900], "wheel": [500, 60] },
+      "colours": ["#c2261f", "#1f5fa8", "#d9861a", "#2f7d3b"]
+    },
+    {
+      "kind": "truck", "share": 3, "file": "truck.glb",
+      "paint": { "jumbo-car": { "tint": true, "hue": "white", "shine": 0.45, "gloss": 0.2 } },
+      "wheels": [{ "name": "front", "nodes": ["wheel_FL", "wheel_FR"] }, { "name": "rear", "nodes": ["wheel_RL", "wheel_RR"] }],
+      "triangles": { "body": [6000, 900], "wheel": [420, 60] },
+      "colours": ["#e8e6df", "#d58a1e", "#1f5fa8", "#b3261e", "#c4611a"]
+    },
+    {
+      "kind": "lorry", "as": "truck", "share": 2.5, "file": "lorry.glb", "picture": 1024,
+      "paint": { "truck": { "gloss": 0.12, "blank": [[724, 114, 780, 157, "#b8961c"], [724, 545, 778, 580, "#b8961c"], [104, 1668, 176, 1700, "#33261e"]] } },
+      "wheels": [{ "name": "front", "nodes": ["wheel_FL", "wheel_FR"], "also": ["wheel_F2L", "wheel_F2R"] }, { "name": "rear", "nodes": ["wheel_RL", "wheel_RR"], "also": ["wheel_R2L", "wheel_R2R", "wheel_R3L", "wheel_R3R"] }],
+      "triangles": { "body": [7000, 1300], "wheel": [440, 60] }
+    },
+    {
+      "kind": "lorryblue", "as": "truck", "share": 2, "file": "lorry.glb", "picture": 1024,
+      "paint": { "truck": { "hue": "#b84510", "near": 0.03, "repaint": "#1d5a96", "gloss": 0.12, "blank": [[724, 114, 780, 157, "#b8961c"], [724, 545, 778, 580, "#b8961c"], [104, 1668, 176, 1700, "#33261e"]] } },
+      "wheels": [{ "name": "front", "nodes": ["wheel_FL", "wheel_FR"], "also": ["wheel_F2L", "wheel_F2R"] }, { "name": "rear", "nodes": ["wheel_RL", "wheel_RR"], "also": ["wheel_R2L", "wheel_R2R", "wheel_R3L", "wheel_R3R"] }],
+      "triangles": { "body": [7000, 1300], "wheel": [440, 60] }
+    },
+    {
+      "kind": "container", "as": "truck", "share": 2, "file": "container.glb",
+      "paint": { "BODY": { "tint": true, "shine": 0.55 }, "LIGHT": { "gloss": 0.6, "cell": 90 }, "BOTTOM": { "gloss": 0.1 } },
+      "wheels": [{ "name": "front", "nodes": ["wheel_FL", "wheel_FR"] }, { "name": "rear", "nodes": ["wheel_RL", "wheel_RR"] }],
+      "triangles": { "body": [6000, 900], "wheel": [420, 60] },
+      "colours": ["#f0f0ec", "#f0f0ec", "#d8d2c0", "#9fb4c8"]
+    },
+    {
+      "kind": "pickup", "as": "truck", "share": 1.5, "file": "pickup.glb",
+      "paint": { "TruckMaterial": { "tint": true, "hue": "white", "shine": 0.5, "gloss": 0.2 } },
+      "wheels": [{ "name": "wheel", "nodes": ["wheel_FL", "wheel_FR"], "also": ["wheel_RL", "wheel_RR"] }],
+      "triangles": { "body": [5000, 800], "wheel": [420, 60] },
+      "colours": ["#efefec", "#efefec", "#d9b21c", "#efefec"]
+    },
+    {
+      "kind": "motorcycle", "share": 3, "file": "motorcycle.glb", "picture": 128,
+      "paint": { "plastico_naranja": { "tint": true, "shine": 0.7 }, "aluminio": { "gloss": 0.5 }, "aluminio.001": { "gloss": 0.7 }, "luces_rojas": { "gloss": 0.7 } },
+      "wheels": [{ "name": "front", "nodes": ["wheel_front"], "sides": 1 }, { "name": "rear", "nodes": ["wheel_rear"], "sides": 1 }],
+      "triangles": { "body": [4600, 600], "wheel": [1700, 60] },
+      "colours": ["#8f1512", "#16181c", "#16181c", "#14336b", "#8f1512"]
+    },
+    {
+      "kind": "bike", "as": "motorcycle", "share": 3, "file": "bike.glb", "picture": 512,
+      "paint": { "paint": { "tint": true, "hue": "white", "shine": 0.7, "gloss": 0.3 } },
+      "wheels": [{ "name": "front", "nodes": ["wheel_front"], "sides": 1 }, { "name": "rear", "nodes": ["wheel_rear"], "sides": 1 }],
+      "triangles": { "body": [5200, 700], "wheel": [1300, 60] },
+      "colours": ["#1b1d21", "#8f1512", "#1b1d21", "#b9bcbf", "#14336b"]
+    },
+    {
+      "kind": "scooter", "as": "motorcycle", "share": 1, "file": "scooter.glb",
+      "paint": { "vespa": { "tint": true, "hue": "#b51f1c", "shine": 0.55, "gloss": 0.15 } },
+      "wheels": [{ "name": "front", "nodes": ["wheel_front"], "sides": 1 }, { "name": "rear", "nodes": ["wheel_rear"], "sides": 1 }],
+      "triangles": { "body": [2300, 500], "wheel": [250, 60] },
+      "colours": ["#e4e0d2", "#7d99ad", "#8f1512", "#5c7a5e"]
+    }
+  ]
+}

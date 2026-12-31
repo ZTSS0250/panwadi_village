@@ -3,7 +3,10 @@ using UnityEngine.UI;
 
 namespace Panwadi.EditorTools
 {
-    /// <summary>Builds the exploration HUD: joystick, camera area, action buttons, pause menu and welcome title.</summary>
+    /// <summary>
+    /// Builds the exploration HUD: joystick, camera area, action buttons, clock, pause menu and welcome title.
+    /// Laid out like src/index.html of the phone preview.
+    /// </summary>
     static class HudPrefabBuilder
     {
         public const string PrefabPath = "Assets/Prefabs/UI/ExplorationHud.prefab";
@@ -11,6 +14,7 @@ namespace Panwadi.EditorTools
 
         static readonly Vector2 Centre = new Vector2(0.5f, 0.5f);
         static readonly Vector2 BottomRight = new Vector2(1f, 0f);
+        static readonly Vector2 TopLeft = new Vector2(0f, 1f);
         static readonly Vector2 TopRight = new Vector2(1f, 1f);
 
         public static void Build()
@@ -36,15 +40,16 @@ namespace Panwadi.EditorTools
             UiFactory.CreateImage("Icon", pauseImage.transform, ArtAssets.Icon("pause"), UiFactory.SoftWhite, false).rectTransform.Fill(0.12f, 0.12f, 0.88f, 0.88f);
             var pauseButton = pauseImage.gameObject.AddComponent<Button>();
 
+            Text clock = CreateClock(controls);
             CreateTitleCard(hud.transform);
-            GameObject pausePanel = CreatePausePanel(hud.transform, out Button resume, out Button mainMenu, out Slider sensitivity, out Text location, out Button streetView, out Button satellite, out Text attribution);
+            GameObject pausePanel = CreatePausePanel(hud.transform, out Button resume, out Button mainMenu, out Slider sensitivity, out Button time, out Button weather, out Text location, out Button streetView, out Button satellite, out Text attribution);
 
             var input = hud.AddComponent<MobileInputManager>();
             EditorAssets.SetReferences(input, ("joystick", joystick), ("lookArea", lookArea), ("runButton", run), ("jumpButton", jump));
 
             EditorAssets.SetReferences(hud.AddComponent<UIManager>(),
                 ("input", input), ("touchControls", controls.gameObject), ("pausePanel", pausePanel), ("pauseButton", pauseButton),
-                ("resumeButton", resume), ("mainMenuButton", mainMenu), ("sensitivitySlider", sensitivity), ("locationLabel", location),
+                ("resumeButton", resume), ("mainMenuButton", mainMenu), ("sensitivitySlider", sensitivity), ("timeButton", time), ("weatherButton", weather), ("clockLabel", clock), ("locationLabel", location),
                 ("streetViewButton", streetView), ("satelliteButton", satellite), ("attributionLabel", attribution));
 
             pausePanel.SetActive(false);
@@ -68,6 +73,18 @@ namespace Panwadi.EditorTools
             return joystick;
         }
 
+        static Text CreateClock(Transform parent)
+        {
+            Text clock = UiFactory.CreateText("Clock", parent, string.Empty, 28, new Color(1f, 1f, 1f, 0.6f));
+            clock.rectTransform.Place(TopLeft, new Vector2(190f, -48f), new Vector2(300f, 40f));
+            clock.alignment = TextAnchor.MiddleLeft;
+            // Readable in front of a bright sky too.
+            var shadow = clock.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = Color.black;
+            shadow.effectDistance = new Vector2(2f, -2f);
+            return clock;
+        }
+
         static void CreateTitleCard(Transform parent)
         {
             // Dims the view behind the title, so the words stay readable over anything.
@@ -84,35 +101,43 @@ namespace Panwadi.EditorTools
             card.gameObject.SetActive(false);
         }
 
-        static GameObject CreatePausePanel(Transform parent, out Button resume, out Button mainMenu, out Slider sensitivity, out Text location, out Button streetView, out Button satellite, out Text attribution)
+        static GameObject CreatePausePanel(Transform parent, out Button resume, out Button mainMenu, out Slider sensitivity, out Button time, out Button weather, out Text location, out Button streetView, out Button satellite, out Text attribution)
         {
             Image panel = UiFactory.CreateImage("PausePanel", parent, null, new Color(0.05f, 0.06f, 0.08f, 0.88f), true);
             panel.rectTransform.Fill();
 
-            UiFactory.CreateText("Heading", panel.transform, "Paused", 84, Color.white, FontStyle.Bold).rectTransform.Place(Centre, new Vector2(0f, 375f), new Vector2(900f, 120f));
+            UiFactory.CreateText("Heading", panel.transform, "Paused", 64, Color.white, FontStyle.Bold).rectTransform.Place(Centre, new Vector2(0f, 452f), new Vector2(900f, 80f));
 
             resume = UiFactory.CreateButton("ResumeButton", panel.transform, "Resume", UiFactory.Accent);
-            ((RectTransform)resume.transform).Place(Centre, new Vector2(0f, 230f), new Vector2(520f, 120f));
-
+            ((RectTransform)resume.transform).Place(Centre, new Vector2(-192f, 345f), new Vector2(520f, 120f));
             mainMenu = UiFactory.CreateButton("MainMenuButton", panel.transform, "Main menu", UiFactory.Quiet);
-            ((RectTransform)mainMenu.transform).Place(Centre, new Vector2(0f, 85f), new Vector2(520f, 120f));
+            ((RectTransform)mainMenu.transform).Place(Centre, new Vector2(272f, 345f), new Vector2(360f, 120f));
 
-            UiFactory.CreateText("SensitivityLabel", panel.transform, "Camera sensitivity", 36, UiFactory.SoftWhite).rectTransform.Place(Centre, new Vector2(0f, -40f), new Vector2(700f, 60f));
+            UiFactory.CreateText("SensitivityLabel", panel.transform, "Camera sensitivity", 34, UiFactory.SoftWhite).rectTransform.Place(Centre, new Vector2(0f, 248f), new Vector2(700f, 50f));
             sensitivity = UiFactory.CreateSlider("SensitivitySlider", panel.transform);
-            ((RectTransform)sensitivity.transform).Place(Centre, new Vector2(0f, -100f), new Vector2(620f, 50f));
+            ((RectTransform)sensitivity.transform).Place(Centre, new Vector2(0f, 192f), new Vector2(620f, 50f));
 
-            location = UiFactory.CreateText("Location", panel.transform, string.Empty, 34, UiFactory.SoftWhite);
-            location.rectTransform.Place(Centre, new Vector2(0f, -190f), new Vector2(1500f, 60f));
+            // UIManager writes on these two what has been chosen.
+            time = CreateHalf("TimeButton", panel.transform, string.Empty, -232f, 86f);
+            weather = CreateHalf("WeatherButton", panel.transform, string.Empty, 232f, 86f);
 
-            streetView = UiFactory.CreateButton("StreetViewButton", panel.transform, "Real place: Street View", UiFactory.Quiet);
-            ((RectTransform)streetView.transform).Place(Centre, new Vector2(-315f, -280f), new Vector2(600f, 100f));
-            satellite = UiFactory.CreateButton("SatelliteButton", panel.transform, "Real place: satellite", UiFactory.Quiet);
-            ((RectTransform)satellite.transform).Place(Centre, new Vector2(315f, -280f), new Vector2(600f, 100f));
+            location = UiFactory.CreateText("Location", panel.transform, string.Empty, 36, UiFactory.SoftWhite);
+            location.rectTransform.Place(Centre, new Vector2(0f, -144f), new Vector2(1500f, 60f));
+            streetView = CreateHalf("StreetViewButton", panel.transform, "Real place: Street View", -232f, -240f);
+            satellite = CreateHalf("SatelliteButton", panel.transform, "Real place: satellite", 232f, -240f);
 
-            UiFactory.CreateGuessedNote(panel.transform).Place(Centre, new Vector2(0f, -370f), new Vector2(1700f, 60f));
+            UiFactory.CreateGuessedNote(panel.transform).Place(Centre, new Vector2(0f, -338f), new Vector2(1700f, 60f));
             attribution = UiFactory.CreateSmallPrint("Attribution", panel.transform, EditorAssets.Load<MapDefinition>(MapPrefabBuilder.DefinitionPath).attribution);
-            attribution.rectTransform.Place(Centre, new Vector2(0f, -455f), new Vector2(1700f, 90f));
+            attribution.rectTransform.Place(Centre, new Vector2(0f, -423f), new Vector2(1700f, 90f));
             return panel.gameObject;
+        }
+
+        /// <summary>One of two buttons side by side.</summary>
+        static Button CreateHalf(string name, Transform parent, string label, float x, float y)
+        {
+            Button button = UiFactory.CreateButton(name, parent, label, UiFactory.Quiet, 34);
+            ((RectTransform)button.transform).Place(Centre, new Vector2(x, y), new Vector2(440f, 100f));
+            return button;
         }
     }
 }

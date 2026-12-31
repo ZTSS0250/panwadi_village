@@ -1,0 +1,480 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Opened by people.mjs. Turns figures and recorded movements of the Microsoft Rocketbox library into light ones: clothes without colour, 29 bones, a close and a distant version. -->
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
+<script type="module">
+import { AnimationMixer, Color, LoadingManager, Quaternion, Vector3, WebGLRenderer } from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { TGALoader } from 'three/addons/loaders/TGALoader.js';
+import { encode, indexed, pack, ready, rounded, shadeOf, simplify } from './lighter.js';
+import { Body, pitch, roll, yaw } from './skeleton.js';
+import { Figures, Movements, Poses, Riders } from '/settings/figures.js';
+
+// Names of the bones that are kept, and which bones of the library they are. Everything else moves with the next one above it.
+const Kept = {
+  root: '', pelvis: '_Pelvis', spine: '_Spine', spine1: '_Spine1', spine2: '_Spine2', neck: '_Neck', head: '_Head',
+  ...Object.fromEntries(['L', 'R'].flatMap(side => [
+    ['clavicle', 'Clavicle'], ['upperArm', 'UpperArm'], ['foreArm', 'Forearm'], ['hand', 'Hand'], ['fingers', 'Finger2'], ['fingertips', 'Finger21'], ['thumb', 'Finger0'], ['thigh', 'Thigh'], ['calf', 'Calf'], ['foot', 'Foot'], ['toes', 'Toe0']
+  ].map(([name, theirs]) => [name + side, `_${side}_${theirs}`])))
+};
+const Names = Object.keys(Kept);
+const Work = 1024; // dots of a picture while it is painted
+const Cell = 512; // dots of a picture in the end
+const Usual = 186; // brightness of cloth in daylight: half of the light
+const TurbanStrip = [0.12, 0.645, 0.88, 0.755];
+const save = (name, body) => fetch(`/save/${name}`, { method: 'POST', body });
+const only = decodeURIComponent(location.search.slice(1)).split(',').filter(Boolean);
+const wants = name => !only.length || only.includes(name);
+const fbx = new FBXLoader(new LoadingManager());
+fbx.manager.setURLModifier(url => (/\.(tga|png|jpg)$/i.test(url) ? 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' : url));
+const renderer = new WebGLRenderer();
+
+async function convert(figure) {
+  const { triangles, bones, marks } = await read(figure), body = new Body(bones);
+  const list = figure.turban ? [...triangles.filter(triangle => !isCap(triangle, marks)), ...turban(triangles.filter(triangle => isCap(triangle, marks)))] : triangles, canvas = await dress(figure, list, marks);
+  const shades = shadeOf(renderer, list), arrays = [];
+  const whole = indexed(list, (triangle, k) => ({
+    uv: [(triangle.uvs[k][0] * (Cell - 1) + 0.5) / (2 * Cell) + (triangle.picture === 'head' ? 0.5 : 0), (triangle.uvs[k][1] * (Cell - 1) + 0.5) / Cell],
+    look: [triangle.isCloth ? 1 : 0, 0, shades.get(triangle)[k]], group: triangle.isCloth, bones: triangle.bones[k], weights: triangle.weights[k]
+  }));
+  const levels = [figure.triangles?.[0] ?? 3000, figure.triangles?.[1] ?? 750].map((goal, level) => pack(simplify(whole, goal, level), arrays));
+  const legs = legLength(name => body.at(name)), clips = [];
+  for (const name of Riders[figure.name] ?? []) {
+    body.reset();
+    Poses[name](body, { pitch, yaw, roll });
+    clips.push(clipOf(name, 1, 1, [body.numbersOf()], legs, arrays));
+  }
+  body.reset();
+  const height = Math.max(...list.flatMap(({ corners }) => corners.map(p => p[1]))), { min, max } = { min: Math.min(...list.flatMap(({ corners }) => corners.map(p => p[1]))), max: height };
+  await save(`${figure.name}.bytes`, encode({
+    name: figure.name, height: rounded([height])[0], legs: rounded([legs])[0], colours: figure.colours, levels, clips,
+    bones: bones.map(({ name, parent, place, turn }) => ({ name, parent, place: place.toArray().map(v => Math.round(v * 1e5) / 1e5), turn: turn.toArray().map(v => Math.round(v * 1e6) / 1e6) }))
+  }, arrays));
+  await save(`${figure.name}.png`, await canvas.convertToBlob({ type: 'image/png' }));
+  await save(`${figure.name}.jpg`, await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.88 }));
+  console.log(`${figure.name}: ${list.length} -> ${levels.map(level => level.indices / 3).join(' / ')} triangles, from ${min.toFixed(2)} to ${max.toFixed(2)} m, legs ${legs.toFixed(2)} m, ${arrays.reduce((sum, array) => sum + array.byteLength, 0) >> 10} KB`);
+}
+
+function legLength(at) {
+  return at('thighL').distanceTo(at('calfL')) + at('calfL').distanceTo(at('footL'));
+}
+
+/** One movement: where the root is, in lengths of a leg, and how each bone is turned relative to its parent. */
+function clipOf(name, rate, frames, postures, legs, arrays, more = {}) {
+  const places = new Float32Array(frames * 3), turns = new Int16Array(frames * Names.length * 4);
+  postures.forEach((posture, i) => {
+    places.set(posture.place.map(v => v / legs), i * 3);
+    posture.turns.forEach((turn, bone) => turn.forEach((v, axis) => { turns[(i * Names.length + bone) * 4 + axis] = Math.round(v * 32767); }));
+  });
+  arrays.push(places, turns);
+  return { name, rate, frames, ...more };
+}
+
+// ---------------------------------------------------------------- reading
+
+/** Our bones of a model of the library, each with the number of the next one above it. */
+function findBones(model) {
+  const all = [];
+  model.traverse(part => part.isBone && all.push(part));
+  const prefix = all.find(({ name }) => /^Bip\d\d$/.test(name)).name, found = Names.map(name => all.find(bone => bone.name === prefix + Kept[name]));
+  if (found.some(bone => !bone)) throw new Error(`Missing bones: ${Names.filter((_, i) => !found[i])}`);
+  const numberOf = bone => {
+    for (let at = bone; at; at = at.parent) if (found.includes(at)) return found.indexOf(at);
+    return -1;
+  };
+  // Fingers move with the hand, but bend with the middle finger.
+  const nearest = new Map(all.map(bone => {
+    const finger = /_([LR])_Finger([1-4])([12]?)$/.exec(bone.name);
+    return [bone, finger ? Names.indexOf((finger[3] ? 'fingertips' : 'fingers') + finger[1]) : Math.max(0, numberOf(bone))];
+  }));
+  return { found, nearest, parents: found.map(bone => numberOf(bone.parent)), prefix };
+}
+
+async function read({ file, code, scale }) {
+  const model = await fbx.loadAsync(`/figures/${file}.fbx`), size = 0.01 * scale, triangles = [];
+  model.updateMatrixWorld(true);
+  let mesh;
+  model.traverse(part => { if (part.isSkinnedMesh) mesh = part; });
+  const { found, nearest, parents, prefix } = findBones(model), { position, normal, uv, skinIndex, skinWeight } = mesh.geometry.attributes, { skeleton } = mesh, p = new Vector3(), n = new Vector3(), facing = new Quaternion();
+  const bones = found.map((bone, i) => {
+    const place = bone.getWorldPosition(new Vector3()).multiplyScalar(size), turn = bone.getWorldQuaternion(new Quaternion());
+    if (parents[i] >= 0) {
+      const above = found[parents[i]], at = above.getWorldPosition(new Vector3()).multiplyScalar(size), back = above.getWorldQuaternion(new Quaternion()).invert();
+      place.sub(at).applyQuaternion(back);
+      turn.premultiply(back);
+    }
+    return { name: Names[i], parent: parents[i], place, turn };
+  });
+  mesh.getWorldQuaternion(facing);
+  let moved = 0;
+  const corner = i => {
+    p.fromBufferAttribute(position, i);
+    const before = p.clone().applyMatrix4(mesh.matrixWorld);
+    mesh.applyBoneTransform(i, p).applyMatrix4(mesh.matrixWorld);
+    moved = Math.max(moved, before.distanceTo(p));
+    n.fromBufferAttribute(normal, i).applyQuaternion(facing);
+    const shares = new Map();
+    for (let k = 0; k < 4; k++) {
+      const weight = skinWeight.getComponent(i, k);
+      if (weight > 0) shares.set(nearest.get(skeleton.bones[skinIndex.getComponent(i, k)]), (shares.get(nearest.get(skeleton.bones[skinIndex.getComponent(i, k)])) ?? 0) + weight);
+    }
+    const sorted = [...shares].sort((a, b) => b[1] - a[1]).slice(0, 4), total = sorted.reduce((sum, [, weight]) => sum + weight, 0), weights = sorted.map(([, weight]) => Math.round((weight / total) * 255));
+    weights[0] += 255 - weights.reduce((sum, weight) => sum + weight, 0);
+    return { p: p.clone().multiplyScalar(size).toArray(), n: n.toArray(), uv: [uv.getX(i), 1 - uv.getY(i)], bones: [0, 1, 2, 3].map(k => sorted[k]?.[0] ?? 0), weights: [0, 1, 2, 3].map(k => weights[k] ?? 0) };
+  };
+  const materials = [].concat(mesh.material).map(({ name }) => name);
+  for (const { start, count, materialIndex } of mesh.geometry.groups) {
+    const picture = materials[materialIndex] === `${code}_body` ? 'body' : materials[materialIndex] === `${code}_head` ? 'head' : null;
+    // Eyelashes and fringes would need see-through pictures.
+    if (!picture) continue;
+    for (let i = start; i < start + count; i += 3) {
+      const corners = [corner(i), corner(i + 1), corner(i + 2)];
+      // The inside of the mouth is never seen.
+      if (picture === 'head' && corners.every(({ uv: [x, y] }) => x < 0.215 && y > 0.79)) continue;
+      triangles.push({ corners: corners.map(c => c.p), normals: corners.map(c => c.n), uvs: corners.map(c => c.uv), bones: corners.map(c => c.bones), weights: corners.map(c => c.weights), picture });
+    }
+  }
+  const beyond = triangles.filter(({ uvs }) => uvs.some(([x, y]) => x < -0.01 || x > 1.01 || y < -0.01 || y > 1.01)).length;
+  if (moved > 0.5 || beyond) console.log(`${code}: the posture moves corners by ${moved.toFixed(2)} cm, ${beyond} triangles beyond the picture`);
+
+  // Places in the face, for a moustache and the like.
+  const marks = {};
+  model.traverse(part => {
+    const name = part.name.replace(prefix, '').replace(/^_/, '');
+    if (part.isBone && /^(M|L|R)(UpperLip|MouthCorner|Nose|MiddleEyebrow|Eye)$/.test(name)) marks[name] = part.getWorldPosition(new Vector3()).multiplyScalar(size);
+  });
+  return { triangles, bones, marks };
+}
+
+// ---------------------------------------------------------------- clothes and faces
+
+const mix = (a, b, share) => a + (b - a) * share;
+const smooth = (from, to, v) => {
+  const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+const isIn = (boxes, x, y) => boxes.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+
+function hsv(r, g, b) {
+  const most = Math.max(r, g, b), range = most - Math.min(r, g, b), h = !range ? 0 : most === r ? (g - b) / range : most === g ? 2 + (b - r) / range : 4 + (r - g) / range;
+  return [(((h / 6) % 1) + 1) % 1, most ? range / most : 0, most / 255];
+}
+
+async function pixelsOf(name) {
+  const { data, width, height } = new TGALoader().parse(await (await fetch(`/pictures/${name}.tga`)).arrayBuffer()), whole = new OffscreenCanvas(width, height), canvas = new OffscreenCanvas(Work, Work), context = canvas.getContext('2d', { willReadFrequently: true });
+  const image = new ImageData(new Uint8ClampedArray(data.buffer, data.byteOffset, data.length), width, height);
+  // Some pictures of the library have holes in their fourth channel.
+  for (let i = 3; i < image.data.length; i += 4) image.data[i] = 255;
+  whole.getContext('2d').putImageData(image, 0, 0);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(whole, 0, 0, Work, Work);
+  return context.getImageData(0, 0, Work, Work);
+}
+
+/** Calls visit(place in the picture, x, y, point on the body, triangle) for every dot that some triangle shows. */
+function everyDot(list, visit) {
+  for (const triangle of list) {
+    const [a, b, c] = triangle.uvs.map(([x, y]) => [x * Work, y * Work]), area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+    if (Math.abs(area) < 1e-6) continue;
+    const [left, right] = [Math.min(a[0], b[0], c[0]), Math.max(a[0], b[0], c[0])], [top, bottom] = [Math.min(a[1], b[1], c[1]), Math.max(a[1], b[1], c[1])], slack = 0.9 / Math.sqrt(Math.abs(area));
+    for (let y = Math.max(0, Math.floor(top - 0.5)); y <= Math.min(Work - 1, Math.ceil(bottom)); y++) {
+      for (let x = Math.max(0, Math.floor(left - 0.5)); x <= Math.min(Work - 1, Math.ceil(right)); x++) {
+        const px = x + 0.5, py = y + 0.5, v = ((px - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (py - a[1])) / area, w = ((b[0] - a[0]) * (py - a[1]) - (px - a[0]) * (b[1] - a[1])) / area, u = 1 - v - w;
+        if (u < -slack || v < -slack || w < -slack) continue;
+        const [p, q, r] = triangle.corners;
+        visit((y * Work + x) * 4, px / Work, py / Work, [0, 1, 2].map(axis => u * p[axis] + v * q[axis] + w * r[axis]), triangle);
+      }
+    }
+  }
+}
+
+/** Paints both pictures and joins them: the body on the left, the head on the right. */
+async function dress(figure, triangles, marks) {
+  const canvas = new OffscreenCanvas(2 * Cell, Cell), context = canvas.getContext('2d'), head = await pixelsOf(`${figure.code}_head`), body = await pixelsOf(`${figure.code}_body`);
+  const [r, g, b] = averageIn(head.data, figure.face), wanted = new Color(figure.skin).getHex(), gain = [(wanted >> 16) / r, ((wanted >> 8) & 255) / g, (wanted & 255) / b];
+  console.log(`${figure.name}: skin was ${[r, g, b].map(Math.round)}, times ${gain.map(v => v.toFixed(2))}`);
+  const edges = figure.hem ? openEdges(triangles.filter(({ picture }) => picture === 'body')) : null;
+  for (const [name, image, paint] of [['body', body, bodyPaint(figure, gain, edges)], ['head', head, headPaint(figure, gain, marks)]]) {
+    const list = triangles.filter(({ picture }) => picture === name), before = Uint8ClampedArray.from(image.data), covered = new Uint8Array(Work * Work), garment = new Int8Array(Work * Work).fill(-1), bright = new Float32Array(Work * Work);
+    everyDot(list, (at, x, y, p, triangle) => {
+      if (covered[at / 4]) return;
+      covered[at / 4] = 1;
+      const answer = paint([before[at], before[at + 1], before[at + 2]], x, y, p, before, partOf(triangle));
+      if (answer.length === 2) [garment[at / 4], bright[at / 4]] = answer;
+      else image.data.set(answer, at);
+    });
+
+    // Every garment gets the same brightness, whatever colour it had.
+    const usual = [0, 1, 2].map(part => {
+      const all = [];
+      for (let i = 0; i < garment.length; i += 7) if (garment[i] === part) all.push(bright[i]);
+      return all.sort((one, other) => one - other)[Math.floor(all.length * 0.62)] || 1;
+    });
+    for (let i = 0; i < garment.length; i++) {
+      if (garment[i] < 0) continue;
+      const light = Math.min(255, Usual * (bright[i] / usual[garment[i]]) ** (figure.soft ?? 1));
+      image.data.set([0, 1, 2].map(part => (part === garment[i] ? light : 0)), i * 4);
+    }
+    const isCloth = ([x, y]) => garment[Math.min(Work - 1, Math.max(0, Math.floor(y * Work))) * Work + Math.min(Work - 1, Math.max(0, Math.floor(x * Work)))] >= 0;
+    for (const triangle of list) {
+      const middle = [0, 1].map(axis => (triangle.uvs[0][axis] + triangle.uvs[1][axis] + triangle.uvs[2][axis]) / 3), spots = [middle, ...triangle.uvs.map(uv => uv.map((v, axis) => v * 0.7 + middle[axis] * 0.3))];
+      triangle.isCloth = spots.filter(isCloth).length >= 2;
+    }
+
+    spread(image.data, covered);
+    const whole = new OffscreenCanvas(Work, Work);
+    whole.getContext('2d').putImageData(image, 0, 0);
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(whole, name === 'head' ? Cell : 0, 0, Cell, Cell);
+  }
+  return canvas;
+}
+
+/** With which part of the body a triangle moves most of all: foot, leg, arm or trunk. */
+function partOf(triangle) {
+  if (!triangle.part) {
+    const shares = { foot: 0, leg: 0, arm: 0, trunk: 0 };
+    triangle.bones.forEach((bones, k) => bones.forEach((bone, i) => {
+      const name = Names[bone];
+      shares[/^(foot|toes)/.test(name) ? 'foot' : /^(thigh|calf)/.test(name) ? 'leg' : /^(upperArm|foreArm|hand|finger|thumb)/.test(name) ? 'arm' : 'trunk'] += triangle.weights[k][i];
+    }));
+    triangle.part = Object.entries(shares).sort((a, b) => b[1] - a[1])[0][0];
+  }
+  return triangle.part;
+}
+
+function averageIn(data, [x0, y0, x1, y1]) {
+  const sum = [0, 0, 0];
+  let count = 0;
+  for (let y = Math.floor(y0 * Work); y < y1 * Work; y++) for (let x = Math.floor(x0 * Work); x < x1 * Work; x++, count++) for (let k = 0; k < 3; k++) sum[k] += data[(y * Work + x) * 4 + k];
+  return sum.map(v => v / count);
+}
+
+/** A paint takes the colour of a dot, its place in the picture and on the body, and returns the new colour, or [garment, brightness]. */
+function bodyPaint({ cloth, bare = [], print, hem, floor, dots }, gain, edges) {
+  return (rgb, x, y, p, picture, part) => {
+    const colour = hsv(...rgb), garment = cloth([x, y], colour, part);
+    if (garment !== null) {
+      let light = Math.max(...rgb);
+      if (print && x > print[0] && x < print[2] && y > print[1] && y < print[3]) {
+        // Without the print: what the cloth shows left and right of it.
+        const at = (Math.floor(y * Work) * Work + Math.floor(print[0] * Work)) * 4, to = (Math.floor(y * Work) * Work + Math.floor(print[2] * Work)) * 4, share = (x - print[0]) / (print[2] - print[0]);
+        light = mix(Math.max(picture[at], picture[at + 1], picture[at + 2]), Math.max(picture[to], picture[to + 1], picture[to + 2]), share);
+      }
+      // A border with a thin line in it, along every free edge and above the ground.
+      const away = Math.min(edges ? edges(p) : Infinity, floor && p[1] < floor + 0.03 ? ((p[1] - 0.03) / floor) * hem : Infinity);
+      if (away < hem) return [away > hem * 0.62 && away < hem * 0.78 ? 0 : 1, light];
+      if (dots && garment === 0) {
+        const row = Math.floor(y / dots.every), across = (x / dots.every + (row % 2) / 2) % 1, down = (y / dots.every) % 1;
+        if (Math.hypot(across - 0.5, down - 0.5) * dots.every < dots.size) return [1, light];
+      }
+      return [garment, light];
+    }
+    const [h, s, v] = colour;
+    if (isIn(bare, x, y) && (h < 0.12 || h > 0.95) && s > 0.12 && v > 0.16) return rgb.map((value, k) => value * gain[k]);
+    return rgb;
+  };
+}
+
+function headPaint({ hair, moustache, moustacheColour = [0.09, 0.075, 0.07], bindi, eyes, scarf, turban: hasTurban }, gain, marks) {
+  const lip = marks.MUpperLip, brow = marks.MMiddleEyebrow, wide = Math.abs(marks.LMouthCorner.x - marks.RMouthCorner.x) / 2;
+  return (rgb, x, y, p) => {
+    if (hasTurban && isIn([TurbanStrip], x, y)) {
+      const along = (x - TurbanStrip[0]) / (TurbanStrip[2] - TurbanStrip[0]), across = (y - TurbanStrip[1]) / (TurbanStrip[3] - TurbanStrip[1]);
+      const folds = Math.abs(Math.sin(Math.PI * (across * 5 + along * 3))), fine = Math.sin(along * 260 + across * 40) * 0.03;
+      return [1, 255 * (0.62 + 0.38 * folds ** 0.6 + fine)];
+    }
+    if (scarf?.([x, y], hsv(...rgb))) return [1, Math.max(...rgb)];
+    if (x > 0.2 && x < 0.37 && y > 0.83) {
+      const [, s, v] = hsv(...rgb), light = v * 255;
+      // Only the coloured ring of the eye.
+      return eyes === 'brown' && s < 0.4 && v > 0.14 && v < 0.74 && Math.hypot(x - 0.262, y - 0.934) < 0.034 ? [light * 0.5, light * 0.3, light * 0.17] : rgb;
+    }
+
+    let colour = rgb.map((value, k) => value * gain[k]);
+    if (hair && isIn(hair.boxes, x, y)) {
+      const v = Math.max(...rgb) / 255, share = smooth(hair.from, hair.to, v), light = (rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11) * hair.light;
+      const shade = hair.grey ? [90 + light, 88 + light, 85 + light] : [light * 1.03, light, light * 0.96];
+      colour = colour.map((value, k) => mix(value, shade[k], share));
+    }
+    if (moustache && Math.abs(p[0]) < wide * 1.5 && p[2] > lip.z - 0.045) {
+      const m = Math.abs(p[0]) / (wide * 1.22), top = lip.y + 0.0135 - 0.007 * m * m, bottom = lip.y + 0.0035 - 0.0085 * m * m, soft = 0.0016, strands = 0.85 + 0.15 * Math.sin(p[0] * 5200 + p[1] * 900);
+      const share = smooth(bottom - soft, bottom + soft, p[1]) * smooth(top + soft, top - soft, p[1]) * smooth(1.06, 0.9, m) * Math.min(1, moustache) * strands;
+      colour = colour.map((value, k) => mix(value, moustacheColour[k] * 255, share * 0.93));
+    }
+    if (bindi) {
+      const away = Math.hypot(p[0], (p[1] - brow.y - 0.006) * 0.9), share = p[2] > brow.z - 0.03 ? smooth(0.0052, 0.0036, away) : 0;
+      colour = colour.map((value, k) => mix(value, [176, 18, 34][k], share));
+    }
+    return colour;
+  };
+}
+
+/** Carries the colours outwards into the empty parts of the picture, so that nothing black shines in from afar. */
+function spread(data, covered) {
+  let front = [];
+  const done = Uint8Array.from(covered), around = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let i = 0; i < done.length; i++) if (done[i]) front.push(i);
+  while (front.length) {
+    const next = [];
+    for (const i of front) {
+      const x = i % Work, y = (i - x) / Work;
+      for (const [dx, dy] of around) {
+        const k = (y + dy) * Work + x + dx;
+        if (x + dx < 0 || x + dx >= Work || y + dy < 0 || y + dy >= Work || done[k]) continue;
+        done[k] = 1;
+        data.copyWithin(k * 4, i * 4, i * 4 + 4);
+        next.push(k);
+      }
+    }
+    front = next;
+  }
+}
+
+/** Distance of a point to the next free edge of the cloth. */
+function openEdges(triangles) {
+  const edges = new Map(), key = p => p.map(v => Math.round(v * 2000)).join();
+  for (const { corners } of triangles) for (let k = 0; k < 3; k++) {
+    const [a, b] = [corners[k], corners[(k + 1) % 3]], [one, other] = [key(a), key(b)], name = one < other ? `${one} ${other}` : `${other} ${one}`;
+    edges.set(name, edges.has(name) ? null : [a, b]);
+  }
+  const open = [...edges.values()].filter(Boolean);
+  console.log(`${open.length} free edges`);
+  return p => {
+    let nearest = Infinity;
+    for (const [a, b] of open) {
+      if (Math.abs(a[1] - p[1]) > 0.25) continue;
+      const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], length = d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1, t = Math.min(1, Math.max(0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / length));
+      nearest = Math.min(nearest, (p[0] - a[0] - d[0] * t) ** 2 + (p[1] - a[1] - d[1] * t) ** 2 + (p[2] - a[2] - d[2] * t) ** 2);
+    }
+    return Math.sqrt(nearest);
+  };
+}
+
+// ---------------------------------------------------------------- turban
+
+/** The cap of the model, which the turban replaces. */
+function isCap({ picture, uvs, corners }, { LEye }) {
+  const [x, y] = [0, 1].map(axis => (uvs[0][axis] + uvs[1][axis] + uvs[2][axis]) / 3);
+  return picture === 'head' && y > 0.62 && x > 0.1 && !(x < 0.37 && y > 0.83) && corners.every(p => p[1] > LEye.y);
+}
+
+/** Cloth wound around the head, with a short end hanging down behind. */
+function turban(old) {
+  const cap = old.flatMap(({ corners }) => corners), [min, max] = [Math.min, Math.max].map(least => [0, 1, 2].map(axis => least(...cap.map(p => p[axis]))));
+  console.log(`cap from ${rounded(min)} to ${rounded(max)}`);
+  const middle = [(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2], wide = (max[0] - min[0]) / 2, long = (max[2] - min[2]) / 2, head = Names.indexOf('head'), list = [];
+  const add = (...points) => {
+    const [a, b, c] = points.map(({ p }) => new Vector3(...p)), flat = new Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a));
+    if (flat.length() < 1e-9) return;
+    list.push({ corners: points.map(({ p }) => p), normals: points.map(({ n }) => n ?? flat.clone().normalize().toArray()), uvs: points.map(({ uv }) => uv), bones: points.map(() => [head, 0, 0, 0]), weights: points.map(() => [255, 0, 0, 0]), picture: 'head' });
+  };
+  const strip = (along, across) => [TurbanStrip[0] + 0.01 + (TurbanStrip[2] - TurbanStrip[0] - 0.02) * along, TurbanStrip[1] + 0.006 + (TurbanStrip[3] - TurbanStrip[1] - 0.012) * across];
+  const quad = (a, b, c, d) => {
+    add(a, b, c);
+    add(a, c, d);
+  };
+  const Around = 18, Tube = 7;
+  for (const [height, share, thick, leanX, leanZ] of [[0.004, 1.06, 0.02, 0.16, 0.1], [0.022, 1.1, 0.023, 0.05, -0.15], [0.043, 1.02, 0.024, 0.17, 0.12], [0.062, 0.86, 0.024, 0.02, -0.12]]) {
+    const point = (i, k) => {
+      const a = (i / Around) * 2 * Math.PI, b = (k / Tube) * 2 * Math.PI, out = [Math.sin(a), 0, Math.cos(a)], tube = [out[0] * Math.cos(b), Math.sin(b) * 0.85, out[2] * Math.cos(b)];
+      const x = out[0] * wide * share + tube[0] * thick, z = out[2] * long * share + tube[2] * thick, y = tube[1] * thick + height + z * leanX + x * leanZ;
+      return { p: [middle[0] + x, middle[1] + y, middle[2] + z], n: tube, uv: strip(((i / Around) * 2 + height * 9) % 2 > 1 ? 1 - ((i / Around) * 2 + height * 9) % 1 : ((i / Around) * 2 + height * 9) % 1, k / Tube) };
+    };
+    for (let i = 0; i < Around; i++) for (let k = 0; k < Tube; k++) quad(point(i, k), point(i + 1, k), point(i + 1, k + 1), point(i, k + 1));
+  }
+  // The top.
+  const dome = (i, k) => {
+    const a = (i / 12) * 2 * Math.PI, b = ((k / 3) * Math.PI) / 2, flat = Math.cos(b);
+    return { p: [middle[0] + Math.sin(a) * flat * wide * 0.92, middle[1] + 0.068 + Math.sin(b) * 0.034, middle[2] + Math.cos(a) * flat * long * 0.92], n: [Math.sin(a) * flat, Math.sin(b) + 0.4, Math.cos(a) * flat], uv: strip(i / 12, k / 3) };
+  };
+  for (let i = 0; i < 12; i++) for (let k = 0; k < 3; k++) quad(dome(i, k), dome(i + 1, k), dome(i + 1, k + 1), dome(i, k + 1));
+  // The end behind, seen from both sides.
+  const tail = (i, k, side) => ({ p: [middle[0] + 0.012 + (i - 0.5) * (0.055 + 0.02 * k), middle[1] + 0.02 - k * 0.062, middle[2] - long * 1.12 - 0.012 - 0.01 * Math.sin(k) - side * 0.002], uv: strip(0.1 + 0.25 * k, i) });
+  for (let k = 0; k < 3; k++) {
+    quad(tail(1, k + 1, 1), tail(0, k + 1, 1), tail(0, k, 1), tail(1, k, 1));
+    quad(tail(1, k, 0), tail(0, k, 0), tail(0, k + 1, 0), tail(1, k + 1, 0));
+  }
+  return list;
+}
+
+// ---------------------------------------------------------------- recorded movements
+
+async function record() {
+  const arrays = [], clips = [];
+  for (const { name, file, seconds, rate, isWalk } of Movements) {
+    const model = await fbx.loadAsync(`/movements/${file}.fbx`), [clip] = model.animations, { found, parents } = findBones(model), mixer = new AnimationMixer(model);
+    mixer.clipAction(clip).play();
+    const at = [new Vector3(), new Vector3()], legs = 0.01 * legLength(name => found[Names.indexOf(name)].getWorldPosition(new Vector3()));
+    const postureAt = time => {
+      mixer.setTime(Math.min(time, clip.duration - 1e-4));
+      model.updateMatrixWorld(true);
+      return {
+        place: found[0].getWorldPosition(at[0]).multiplyScalar(0.01).toArray(),
+        turns: found.map((bone, i) => {
+          const turn = bone.getWorldQuaternion(new Quaternion());
+          return (parents[i] < 0 ? turn : turn.premultiply(found[parents[i]].getWorldQuaternion(new Quaternion()).invert())).toArray();
+        })
+      };
+    };
+    const count = Math.round(clip.duration * rate), all = Array.from({ length: count }, (_, i) => postureAt((i * clip.duration) / count));
+    let postures = all, speed;
+    if (isWalk) {
+      // The game moves the figure, the movement only shows the steps.
+      const end = postureAt(clip.duration), travelled = [0, 2].map(axis => end.place[axis] - all[0].place[axis]);
+      speed = Math.hypot(...travelled) / clip.duration / legs;
+      all.forEach(({ place }, i) => [0, 2].forEach((axis, k) => { place[axis] -= all[0].place[axis] + (travelled[k] * i) / count; }));
+    } else {
+      postures = seconds ? loop(all, Math.round(seconds * rate), Math.round(0.6 * rate)) : loop(all, count - Math.round(0.5 * rate) - 1, Math.round(0.4 * rate));
+      const middle = [0, 2].map(axis => postures.reduce((sum, { place }) => sum + place[axis], 0) / postures.length);
+      postures.forEach(({ place }) => { place[0] -= middle[0]; place[2] -= middle[1]; });
+    }
+    align(postures);
+    clips.push(clipOf(name, rate, postures.length, postures, legs, arrays, speed ? { speed: rounded([speed])[0] } : {}));
+    console.log(`${name}: ${clip.duration.toFixed(2)} s, ${postures.length} postures${speed ? `, ${(speed * legs).toFixed(2)} m/s` : ''}, legs ${legs.toFixed(2)} m`);
+  }
+  await save('movements.bytes', encode({ bones: Names, clips }, arrays));
+}
+
+/** A part of the recording that can be repeated without a jump: where begin and end are most alike, and the rest is blended over. */
+function loop(all, length, blend) {
+  const distance = (a, b) => a.turns.reduce((sum, turn, i) => sum + 1 - Math.abs(turn.reduce((dot, v, k) => dot + v * b.turns[i][k], 0)), 0) + 3 * Math.hypot(...a.place.map((v, axis) => v - b.place[axis]));
+  let best = blend, least = Infinity;
+  for (let start = blend; start + length < all.length; start++) {
+    const away = distance(all[start], all[start + length]);
+    if (away < least) [least, best] = [away, start];
+  }
+  if (best + length > all.length) throw new Error('The recording is too short.');
+  return Array.from({ length }, (_, i) => {
+    const mine = all[best + i], left = length - i;
+    if (left > blend) return mine;
+    // Runs into the postures before the beginning.
+    const other = all[best - left], share = 1 - left / (blend + 1);
+    return {
+      place: mine.place.map((v, axis) => mix(v, other.place[axis], share)),
+      turns: mine.turns.map((turn, k) => new Quaternion(...turn).slerp(new Quaternion(...other.turns[k]), share).toArray())
+    };
+  });
+}
+
+/** q and -q are the same rotation: neighbours get the same sign, so that the game can blend them. */
+function align(postures) {
+  postures.forEach(({ turns }, i) => {
+    if (i) turns.forEach((turn, k) => {
+      if (turn.reduce((dot, v, axis) => dot + v * postures[i - 1].turns[k][axis], 0) < 0) turns[k] = turn.map(v => -v);
+    });
+  });
+}
+
+// ---------------------------------------------------------------- everything after the other
+
+await ready;
+try {
+  for (const figure of Figures) if (wants(figure.name)) await convert(figure);
+  if (wants('movements')) await record();
+  window.finished = 'ok';
+} catch (error) {
+  console.log(`FAILED: ${error.stack}`);
+  window.finished = 'failed';
+}
+</script>

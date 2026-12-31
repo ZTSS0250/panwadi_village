@@ -1,0 +1,330 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Opened by vehicles.mjs. Turns the downloaded models of vehicles into light ones: one picture each, wheels apart, a close and a distant version. -->
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
+<script type="module">
+import { Color, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { boxOf, encode, indexed, pack, ready, rounded, shadeOf, simplify } from './lighter.js';
+import { buildTrolley } from './trolley.js';
+
+const Margin = 4; // pixels around each material in the picture that repeat its edge
+const save = (name, body) => fetch(`/save/${name}`, { method: 'POST', body });
+const settings = await (await fetch('/settings/vehicles.json')).json();
+const only = decodeURIComponent(location.search.slice(1));
+const renderer = new WebGLRenderer();
+
+await ready;
+try {
+  for (const vehicle of settings.vehicles) if (!only || only.split(',').includes(vehicle.kind)) await convert(vehicle);
+  window.finished = 'ok';
+} catch (error) {
+  console.log(`FAILED: ${error.stack}`);
+  window.finished = 'failed';
+}
+
+async function convert(vehicle) {
+  const source = vehicle.built === 'trolley' ? buildTrolley() : await read(vehicle);
+  const { materials, triangles } = arrange(source, vehicle);
+  const parts = split(triangles, vehicle);
+  // One dark and one light spot of the picture for the simple wheels in the distance.
+  const wheel = parts.find(({ places }) => places);
+  for (const [name, share] of [['tyre', 0.9], ['rim', 0.45]]) materials.set(`plain ${name}`, { name: `plain ${name}`, map: null, colour: averageColour(wheel, materials, share), gloss: 0.05, tint: false, hue: null, light: 1, cell: null });
+  const { canvas, cells } = drawAtlas(materials, triangles, vehicle.picture ?? 512);
+  const shades = shadeOf(renderer, triangles);
+  const describe = (triangle, k) => {
+    const { gloss, shine } = materials.get(triangle.material), { isPainted } = triangle;
+    return { uv: cells.get(triangle.material)(triangle.uvs[k]), look: [isPainted ? shine ?? gloss : gloss, isPainted ? 1 : 0, shades.get(triangle)[k]], group: `${triangle.material},${isPainted}` };
+  };
+  const header = { kind: vehicle.kind, ...sizeOf(triangles), parts: [] }, arrays = [];
+  for (const { name, list, places, radius, width } of parts) {
+    const centre = places?.[0] ?? [0, 0, 0], whole = indexed(list, describe, centre), isWheel = Boolean(places);
+    const goals = (vehicle.triangles ?? {})[isWheel ? 'wheel' : 'body'] ?? (isWheel ? [420, 60] : [5200, 700]);
+    const levels = goals.map((goal, level) => pack(level && isWheel ? disc(radius, width, cells) : simplify(whole, goal, level), arrays));
+    header.parts.push({ name, ...(isWheel && { radius, places: places.map(rounded) }), levels });
+    console.log(`${vehicle.kind} ${name}: ${list.length} -> ${levels.map(level => level.indices / 3).join(' / ')} triangles${isWheel ? `, radius ${radius.toFixed(2)} m, at ${places.map(p => rounded(p).join(' ')).join(' | ')}` : ''}`);
+  }
+
+  // Distances from the rear axle, as traffic.js needs them.
+  const axles = header.parts.filter(({ places }) => places).flatMap(({ places }) => places.map(([, , z]) => z)), rear = Math.min(...axles), half = header.size[2] / 2;
+  header.shape = Object.fromEntries(Object.entries({ width: header.size[0], front: half - rear, back: half + rear, axles: Math.max(...axles) - rear, middle: -rear, ...(vehicle.shape ?? {}) }).map(([key, value]) => [key, rounded([value])[0]]));
+  Object.assign(header, { as: vehicle.as ?? vehicle.kind, share: vehicle.share ?? 1, colours: vehicle.colours ?? ['#ffffff'], ...(vehicle.marks ?? {}) });
+  await save(`${vehicle.kind}.bytes`, encode(header, arrays));
+  await save(`${vehicle.kind}.png`, await canvas.convertToBlob({ type: 'image/png' }));
+  await save(`${vehicle.kind}.jpg`, await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.88 }));
+  console.log(`${vehicle.kind}: ${header.size.map(v => v.toFixed(2)).join(' x ')} m, picture ${canvas.width} x ${canvas.height}, ${arrays.reduce((sum, array) => sum + array.byteLength, 0) >> 10} KB`);
+}
+
+// ---------------------------------------------------------------- reading
+
+/** All triangles of a file as { corners: [[x, y, z] x 3], normals, uvs, material, node }, in the units of the file. */
+async function read({ file }) {
+  const { scene } = await new GLTFLoader().loadAsync(`/models/${file}`), materials = new Map(), triangles = [];
+  scene.updateMatrixWorld(true);
+  scene.traverse(item => {
+    if (!item.isMesh) return;
+    const geometry = (item.geometry.index ? item.geometry.toNonIndexed() : item.geometry.clone()).applyMatrix4(item.matrixWorld), { position, normal, uv } = geometry.attributes;
+    if (!normal) geometry.computeVertexNormals();
+    const flipped = item.matrixWorld.determinant() < 0, facing = geometry.attributes.normal;
+    if (!materials.has(item.material.name)) materials.set(item.material.name, { name: item.material.name, colour: item.material.color.clone(), map: item.material.map?.image ?? null, opacity: item.material.opacity });
+    for (let i = 0; i < position.count; i += 3) {
+      const order = flipped ? [i, i + 2, i + 1] : [i, i + 1, i + 2];
+      triangles.push({
+        corners: order.map(k => [position.getX(k), position.getY(k), position.getZ(k)]), normals: order.map(k => [facing.getX(k), facing.getY(k), facing.getZ(k)]),
+        uvs: order.map(k => (uv ? [uv.getX(k), uv.getY(k)] : [0, 0])), material: item.material.name, node: item.name || item.parent?.name || ''
+      });
+    }
+  });
+  return { materials, triangles };
+}
+
+/** Leaves out what nobody needs, turns the front to +z, scales to metres and puts the wheels on the ground. */
+function arrange({ materials, triangles }, { turn = 0, length, stretch = [1, 1, 1], drop = [], dropMaterials = [], paint = {}, dropInside }) {
+  let list = triangles.filter(({ node, material }) => !drop.some(name => node === name || (name.endsWith('*') && node.startsWith(name.slice(0, -1)))) && !dropMaterials.includes(material));
+  const angle = (turn * Math.PI) / 180, [sin, cos] = [Math.sin(angle), Math.cos(angle)], rotate = ([x, y, z]) => [x * cos + z * sin, y, z * cos - x * sin];
+  list = list.map(triangle => ({ ...triangle, corners: triangle.corners.map(rotate), normals: triangle.normals.map(rotate) }));
+  const box = boxOf(list), scale = length ? length / (box.max[2] - box.min[2]) : 1, middle = [(box.min[0] + box.max[0]) / 2, box.min[1], (box.min[2] + box.max[2]) / 2];
+  for (const triangle of list) {
+    triangle.corners = triangle.corners.map(p => p.map((v, axis) => (v - middle[axis]) * scale * stretch[axis]));
+    triangle.normals = triangle.normals.map(n => n.map((v, axis) => v / stretch[axis]));
+  }
+  if (dropInside) list = list.filter(({ corners }) => !dropInside.some(({ min, max }) => corners.every(p => p.every((v, axis) => v > min[axis] && v < max[axis]))));
+
+  const used = new Map([...materials].filter(([name]) => list.some(({ material }) => material === name)));
+  for (const [name, material] of used) Object.assign(material, { gloss: 0.1, shine: null, tint: false, hue: null, near: 0.075, repaint: null, light: 1, cell: null }, paint['*'], paint[name]);
+  for (const material of used.values()) if (material.blank) material.map = blanked(material.map, material.blank);
+  for (const [name, material] of used) {
+    if (!material.isGlass && !(material.opacity < 0.95 && !paint[name])) continue;
+    Object.assign(material, { map: null, colour: new Color('#1b2226'), gloss: 1, tint: false });
+  }
+  for (const name of Object.keys(paint)) if (name !== '*' && !materials.has(name)) throw new Error(`No material "${name}". There are: ${[...materials.keys()].join(', ')}`);
+  return { materials: used, triangles: list };
+}
+
+/** Number plates and the like, painted over: rectangles [left, top, right, bottom, colour] in pixels of the picture. */
+function blanked(map, rectangles) {
+  const canvas = new OffscreenCanvas(map.width, map.height), context = canvas.getContext('2d');
+  context.drawImage(map, 0, 0);
+  for (const [left, top, right, bottom, colour] of rectangles) {
+    context.fillStyle = colour;
+    context.fillRect(left, top, right - left, bottom - top);
+  }
+  return canvas;
+}
+
+function sizeOf(list) {
+  const { min, max } = boxOf(list);
+  return { size: rounded([max[0] - min[0], max[1] - min[1], max[2] - min[2]]) };
+}
+
+// ---------------------------------------------------------------- one picture for all materials
+
+function drawAtlas(materials, triangles, size) {
+  // How much of the vehicle each material covers, and which part of its picture is used.
+  for (const material of materials.values()) Object.assign(material, { area: 0, from: [Infinity, Infinity], to: [-Infinity, -Infinity] });
+  for (const triangle of triangles) {
+    const material = materials.get(triangle.material), [a, b, c] = triangle.corners.map(p => new Vector3(...p));
+    material.area += b.sub(a).cross(c.sub(a)).length() / 2;
+    // Repeating pictures: every triangle moves next to the origin.
+    const shift = [0, 1].map(axis => Math.floor(Math.min(...triangle.uvs.map(uv => uv[axis])) + 1e-4));
+    triangle.uvs = triangle.uvs.map(uv => uv.map((v, axis) => v - shift[axis]));
+    triangle.isPainted = material.tint && (!material.hue || !material.map || shownAt(material, triangle.uvs).filter(colour => isPaint(colour, material)).length >= 3);
+    for (const uv of triangle.uvs) for (const axis of [0, 1]) [material.from[axis], material.to[axis]] = [Math.min(material.from[axis], uv[axis]), Math.max(material.to[axis], uv[axis])];
+  }
+
+  for (const material of materials.values()) if (!material.area) [material.from, material.to] = [[0, 0], [1, 1]];
+  const list = [...materials.values()], drawn = list.filter(({ map }) => map), total = drawn.reduce((sum, { area }) => sum + Math.sqrt(area), 0);
+  for (const material of list) {
+    const span = [0, 1].map(axis => Math.max(0.02, material.to[axis] - material.from[axis]));
+    // Parts with a picture share the room by how large they are.
+    const side = material.map ? material.cell ?? Math.min(size * 0.7, (size * 1.5 * Math.sqrt(material.area)) / total) : 12;
+    const shape = material.map ? Math.sqrt((span[0] * material.map.width) / (span[1] * material.map.height)) : 1;
+    material.pixels = [side * shape, side / shape].map(v => Math.max(8, Math.min(size - 2 * Margin, Math.round(v))));
+  }
+
+  for (let shrink = 1; ; shrink *= 0.94) {
+    if (place(list, size, shrink)) break;
+    if (shrink < 0.2) throw new Error('The picture is too small for all materials.');
+  }
+
+  const height = Math.max(...list.map(({ at, box }) => at[1] + box[1] + Margin)) <= size / 2 ? size / 2 : size;
+  const canvas = new OffscreenCanvas(size, height), context = canvas.getContext('2d', { willReadFrequently: true }), cells = new Map();
+  context.imageSmoothingQuality = 'high';
+  for (const { name, map, colour, tint, hue, near, repaint: fresh, light, at, box, from, to } of list) {
+    const cell = new OffscreenCanvas(...box), inside = cell.getContext('2d'), fill = new Color(colour);
+    inside.imageSmoothingQuality = 'high';
+    if (map) {
+      const perUnit = [0, 1].map(axis => box[axis] / Math.max(0.02, to[axis] - from[axis]));
+      for (let i = Math.floor(from[0]); i < to[0]; i++) for (let k = Math.floor(from[1]); k < to[1]; k++) inside.drawImage(map, (i - from[0]) * perUnit[0], (k - from[1]) * perUnit[1], perUnit[0], perUnit[1]);
+      inside.globalCompositeOperation = 'multiply';
+    }
+
+    inside.fillStyle = `#${fill.getHexString()}`;
+    inside.fillRect(0, 0, ...box);
+    inside.globalCompositeOperation = 'source-over';
+    if (map && (tint || fresh || light !== 1)) repaint(inside, box, tint || fresh, { hue, near, fresh }, light);
+    // The edge goes on outwards, so that no other colour shines in from afar.
+    for (let i = -Margin; i <= Margin; i++) for (let k = -Margin; k <= Margin; k++) if (Math.abs(i) === Margin || Math.abs(k) === Margin || (i % 2 === 0 && k % 2 === 0)) context.drawImage(cell, at[0] + i, at[1] + k);
+    context.drawImage(cell, at[0], at[1]);
+    cells.set(name, uv => [0, 1].map(axis => at[axis] + 0.5 + ((uv[axis] - from[axis]) / Math.max(0.02, to[axis] - from[axis])) * (box[axis] - 1)).map((v, axis) => v / [size, height][axis]));
+  }
+
+  return { canvas, cells };
+}
+
+/** The colours that the picture shows in the middle of a triangle and towards its corners. */
+function shownAt(material, uvs) {
+  const size = 512, { map } = material;
+  if (!material.pixels512) {
+    const context = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true });
+    context.drawImage(map, 0, 0, size, size);
+    material.pixels512 = context.getImageData(0, 0, size, size).data;
+  }
+  const middle = [0, 1].map(axis => (uvs[0][axis] + uvs[1][axis] + uvs[2][axis]) / 3), spots = [middle, ...uvs.map(uv => uv.map((v, axis) => v * 0.6 + middle[axis] * 0.4))];
+  return spots.map(spot => {
+    const [x, y] = spot.map(v => Math.min(size - 1, Math.floor((((v % 1) + 1) % 1) * size))), at = (y * size + x) * 4;
+    return material.pixels512.subarray(at, at + 3);
+  });
+}
+
+/** Whether a colour (0 to 255) is the one of the paint, in light or in shade. */
+function isPaint([r, g, b], { hue, near }) {
+  if (hue === 'white') return Math.min(r, g, b) > 150 && Math.max(r, g, b) - Math.min(r, g, b) < 45;
+  const [h, s] = toHue(r, g, b), wanted = new Color(hue).getHex(), [aim] = toHue(wanted >> 16, (wanted >> 8) & 255, wanted & 255), away = Math.abs(h - aim);
+  return s > 0.3 && Math.min(away, 1 - away) < near;
+}
+
+function toHue(r, g, b) {
+  const most = Math.max(r, g, b), range = most - Math.min(r, g, b);
+  if (!range) return [0, 0];
+  const h = most === r ? (g - b) / range : most === g ? 2 + (b - r) / range : 4 + (r - g) / range;
+  return [(((h / 6) % 1) + 1) % 1, range / most];
+}
+
+/** Takes the colour out of the paint and brings it to an even brightness, because every vehicle gets a paint of its own. `light` makes everything else brighter. */
+function repaint(context, [width, height], tint, paint, brighter) {
+  const image = context.getImageData(0, 0, width, height), { data } = image, light = [], painted = [];
+  for (let i = 0; i < data.length; i += 4) {
+    if (!tint || (paint.hue && !isPaint(data.subarray(i, i + 3), paint))) {
+      for (let k = 0; k < 3; k++) data[i + k] *= brighter;
+      continue;
+    }
+    painted.push(i);
+    light.push(Math.max(data[i], data[i + 1], data[i + 2]));
+  }
+  const usual = [...light].sort((a, b) => a - b)[Math.floor(light.length * 0.7)] || 1;
+  // Either grey, for a colour that is chosen in the game, or a new colour for good.
+  const [r, g, b] = paint.fresh ? new Color(paint.fresh).getHexString().match(/../g).map(part => parseInt(part, 16)) : [215, 215, 215];
+  painted.forEach((at, i) => [r, g, b].forEach((v, k) => (data[at + k] = Math.min(255, (light[i] / usual) * v))));
+  context.putImageData(image, 0, 0);
+}
+
+/** Puts rectangles into rows, the highest first. */
+function place(list, size, shrink) {
+  let x = 0, y = 0, row = 0;
+  for (const material of [...list].sort((a, b) => b.pixels[1] - a.pixels[1])) {
+    const box = material.map ? material.pixels.map(v => Math.max(8, Math.round(v * shrink))) : material.pixels;
+    if (x + box[0] + 2 * Margin > size) [x, y, row] = [0, y + row, 0];
+    if (y + box[1] + 2 * Margin > size || box[0] + 2 * Margin > size) return false;
+    Object.assign(material, { at: [x + Margin, y + Margin], box });
+    x += box[0] + 2 * Margin;
+    row = Math.max(row, box[1] + 2 * Margin);
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------- wheels
+
+/** The body, things that only some of the vehicles have (such as a load), and one wheel for all wheels of the same size. */
+function split(triangles, { wheels = [], extras = [] }) {
+  const pieces = wheels.some(({ nodes }) => !nodes) ? connected(triangles) : null, taken = new Set(), parts = [];
+  for (const { name, nodes } of extras) {
+    const mine = triangles.filter(({ node }) => nodes.some(start => node.startsWith(start)));
+    if (!mine.length) throw new Error(`Nothing found for "${name}".`);
+    mine.forEach(triangle => taken.add(triangle));
+    parts.push({ name, list: mine });
+  }
+
+  for (const { name, nodes, also = [], at, radius: reach, sides = 2 } of wheels) {
+    const mine = nodes ? triangles.filter(({ node }) => nodes.some(start => node.startsWith(start))) : triangles.filter((_, i) => {
+      const { min, max } = pieces[i], middle = [1, 2].map(axis => (min[axis] + max[axis]) / 2);
+      return Math.hypot(middle[0] - at[0], middle[1] - at[1]) < reach * 0.35 && max[1] < at[0] + reach * 1.15 && min[2] > at[1] - reach * 1.15 && max[2] < at[1] + reach * 1.15;
+    });
+    if (!mine.length) throw new Error(`Nothing found for the wheel "${name}".`);
+    mine.forEach(triangle => taken.add(triangle));
+    const groups = sides === 1 ? [mine] : [mine.filter(({ corners }) => corners[0][0] + corners[1][0] + corners[2][0] > 0), mine.filter(({ corners }) => corners[0][0] + corners[1][0] + corners[2][0] <= 0)];
+    // Other wheels that look the same: only their places are needed.
+    for (const node of also) {
+      const others = triangles.filter(triangle => triangle.node.startsWith(node));
+      if (!others.length) throw new Error(`There is no "${node}".`);
+      others.forEach(triangle => taken.add(triangle));
+      groups.push(others);
+    }
+
+    const places = groups.map(group => boxOf(group)).map(({ min, max }) => [0, 1, 2].map(axis => (min[axis] + max[axis]) / 2)), { min, max } = boxOf(groups[0]);
+    parts.push({ name, list: groups[0], places, radius: (max[1] - min[1]) / 2, width: max[0] - min[0] });
+  }
+
+  return [{ name: 'body', list: triangles.filter(triangle => !taken.has(triangle)) }, ...parts];
+}
+
+/** For each triangle the box around everything that hangs together with it. */
+function connected(triangles) {
+  const parent = triangles.map((_, i) => i), first = new Map();
+  const root = i => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+    return i;
+  };
+  triangles.forEach(({ corners }, i) => {
+    for (const p of corners) {
+      const key = p.map(v => Math.round(v * 2000)).join();
+      if (first.has(key)) parent[root(i)] = root(first.get(key));
+      else first.set(key, i);
+    }
+  });
+  const boxes = new Map();
+  triangles.forEach(({ corners }, i) => {
+    const key = root(i), box = boxes.get(key) ?? { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+    boxes.set(key, box);
+    for (const p of corners) for (let axis = 0; axis < 3; axis++) [box.min[axis], box.max[axis]] = [Math.min(box.min[axis], p[axis]), Math.max(box.max[axis], p[axis])];
+  });
+  return triangles.map((_, i) => boxes.get(root(i)));
+}
+
+// ---------------------------------------------------------------- wheels for the distance
+
+/** The colour that a wheel shows at a share of its radius. */
+function averageColour({ list, places: [centre], radius }, materials, share) {
+  const sum = new Color(0, 0, 0), one = new Color();
+  let count = 0;
+  for (const { corners, uvs, material: name } of list) {
+    const middle = [1, 2].map(axis => (corners[0][axis] + corners[1][axis] + corners[2][axis]) / 3 - centre[axis]), away = Math.hypot(...middle) / radius, material = materials.get(name);
+    if (Math.abs(away - share) > 0.14) continue;
+    const [r, g, b] = material.map ? shownAt(material, uvs)[0].map(v => v / 255) : [1, 1, 1];
+    sum.add(one.setRGB(r, g, b, SRGBColorSpace).multiply(material.colour));
+    count++;
+  }
+  return sum.multiplyScalar(1 / Math.max(1, count));
+}
+
+/** A wheel for the distance: a drum with a lighter disc on its outer side, in two plain colours. */
+function disc(radius, width, cells) {
+  const steps = 12, half = width / 2, positions = [], normals = [], uvs = [], looks = [], indices = [], spots = ['plain tyre', 'plain rim'].map(name => cells.get(name)([0.5, 0.5]));
+  const corner = (x, share, k, spot, normal) => {
+    const angle = (k * 2 * Math.PI) / steps, [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+    positions.push(x, cos * radius * share, sin * radius * share);
+    normals.push(...(normal ?? [0, cos, sin]));
+    uvs.push(spots[spot][0], 1 - spots[spot][1]);
+    looks.push([0.05, 0, spot ? 0.8 : 0.6]);
+    return positions.length / 3 - 1;
+  };
+  for (let k = 0; k < steps; k++) {
+    const [a, b, c, d] = [corner(-half, 1, k, 0), corner(half, 1, k, 0), corner(half, 1, k + 1, 0), corner(-half, 1, k + 1, 0)];
+    indices.push(a, b, c, a, c, d);
+    const out = [1, 0, 0], [e, f, g, h] = [corner(half, 1, k, 0, out), corner(half, 0.62, k, 0, out), corner(half, 0.62, k + 1, 0, out), corner(half, 1, k + 1, 0, out)];
+    indices.push(e, f, g, e, g, h, corner(half * 0.9, 0.62, k, 1, out), corner(half * 0.9, 0, k, 1, out), corner(half * 0.9, 0.62, k + 1, 1, out));
+  }
+  return { positions: new Float32Array(positions), normals: new Float32Array(normals), uvs: new Float32Array(uvs), looks, indices: new Uint32Array(indices) };
+}
+
+</script>

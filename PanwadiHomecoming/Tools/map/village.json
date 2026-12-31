@@ -26,6 +26,45 @@
   "underpasses": [
     { "lat": 23.5041347, "lon": 76.4045207, "note": "The height data (GEM-15) shows a gap in the railway bank here, and a road that lies about 3 m lower than the rails. What the underpass looks like is invented." }
   ],
+  "templesNote": "People from the village say that Panwadi has three or four temples. No open map shows them. Each entry is a wish: a free spot near that point. Once the real place is known, write { \"kind\", \"x\", \"z\", \"heading\" } instead.",
+  "temples": [
+    { "kind": "hall", "near": [-420, 90], "reach": 90 },
+    { "kind": "dome", "near": [40, 120], "reach": 200 },
+    { "kind": "porch", "near": [-700, 90], "reach": 150 }
+  ],
+  "waysideShrines": 1,
+  "trafficNote": "Which vehicles pass, how often, and where some are parked is invented. The numbers after the kinds are shares. The speeds follow from the kind of road.",
+  "traffic": [
+    { "name": "NH52 to the south-west, trucks", "stops": [[531.7, 1074], [-1324, -589]], "every": 17, "kinds": { "truck": 5, "motorcycle": 4, "auto": 1, "tractor": 1 } },
+    { "name": "NH52 to the south-west, cars", "stops": [[531.7, 1074], [-1324, -589]], "isFast": true, "every": 15, "kinds": { "hatchback": 4, "suv": 3 } },
+    { "name": "NH52 to the north-east, trucks", "stops": [[-1324, -566.3], [500, 1074]], "every": 17, "kinds": { "truck": 5, "motorcycle": 4, "bus": 1, "auto": 1 } },
+    { "name": "NH52 to the north-east, cars", "stops": [[-1324, -566.3], [500, 1074]], "isFast": true, "every": 15, "kinds": { "hatchback": 4, "suv": 3 } },
+    { "name": "Bus", "stops": [[531.7, 1074], [-1324, -589]], "every": 150, "kinds": { "bus": 1 }, "halt": { "at": [-458, 167], "seconds": 16 } },
+    { "name": "Highway to Konta", "stops": [[531.7, 1074], [724, -334.1]], "every": 75, "kinds": { "motorcycle": 5, "tractor": 3, "hatchback": 2, "suv": 1, "auto": 2 } },
+    { "name": "Konta to the highway", "stops": [[724, -334.1], [-1324, -589]], "every": 70, "kinds": { "motorcycle": 5, "tractor": 3, "hatchback": 2, "suv": 1, "auto": 2 } },
+    { "name": "Highway to Bagoda", "stops": [[531.7, 1074], [724, 120.8]], "every": 120, "kinds": { "motorcycle": 4, "tractor": 3, "auto": 1 } },
+    { "name": "Bagoda to the highway", "stops": [[724, 120.8], [-1324, -589]], "every": 120, "kinds": { "motorcycle": 4, "tractor": 3, "hatchback": 1 } },
+    { "name": "Highway to Jaloda Ramnagar", "stops": [[-1324, -566.3], [-480.2, 1074]], "every": 150, "kinds": { "motorcycle": 4, "tractor": 2, "suv": 1 } },
+    { "name": "Jaloda Ramnagar to the highway", "stops": [[-480.2, 1074], [500, 1074]], "every": 150, "kinds": { "motorcycle": 4, "tractor": 2, "hatchback": 1 } },
+    { "name": "Highway to the west", "stops": [[-1324, -566.3], [-1324, 357.2]], "every": 130, "kinds": { "motorcycle": 4, "tractor": 3, "hatchback": 1 } },
+    { "name": "From the west to the highway", "stops": [[-1324, 357.2], [500, 1074]], "every": 130, "kinds": { "motorcycle": 4, "tractor": 3, "auto": 1 } }
+  ],
+  "parked": [
+    { "kind": "auto", "near": [-455, 146], "reach": 45, "by": "road" },
+    { "kind": "hatchback", "near": [-470, 120], "reach": 80, "by": "road" },
+    { "kind": "suv", "near": [-436, 60], "reach": 70, "by": "road" },
+    { "kind": "truck", "near": [290, 905], "reach": 120, "by": "road" },
+    { "kind": "tractor", "near": [-400, 40], "reach": 90 },
+    { "kind": "tractor", "near": [60, 60], "reach": 120, "count": 2 },
+    { "kind": "tractor", "near": [-800, 120], "reach": 160, "count": 2 },
+    { "kind": "trolley", "near": [130, 0], "reach": 150, "count": 2 },
+    { "kind": "trolley", "near": [-760, 100], "reach": 160 },
+    { "kind": "hatchback", "near": [30, 130], "reach": 150, "count": 2 },
+    { "kind": "suv", "near": [-720, 60], "reach": 160 },
+    { "kind": "motorcycle", "near": [-430, 90], "reach": 90, "count": 5 },
+    { "kind": "motorcycle", "near": [60, 60], "reach": 200, "count": 7 },
+    { "kind": "motorcycle", "near": [-780, 110], "reach": 220, "count": 5 }
+  ],
   "landmarks": [
     {
       "id": "bus_stop", "label": "Panwadi Bus Stop", "lat": 23.5056218, "lon": 76.4029542, "headingDegrees": 319, "accuracy": 60, "verified": false,
