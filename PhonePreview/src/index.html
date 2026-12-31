@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Panwadi Preview</title>
+<style>
+/* One --u is one pixel of the Unity project's 1920 x 1080 layout, matched to the screen height. */
+:root { --u: calc(100vh / 1080); --left: 0px; --top: 0px; --right: 0px; --bottom: 0px; --accent: #db8024; --soft: rgba(255, 255, 255, .85); }
+@media (max-aspect-ratio: 1/1) { :root { --u: calc(100vw / 1200); } }
+* { box-sizing: border-box; margin: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: #12171f; color: #fff; font-family: Roboto, Arial, sans-serif; overscroll-behavior: none; }
+#view { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#controls, #menu, #map-tools { position: absolute; left: var(--left); top: var(--top); right: var(--right); bottom: var(--bottom); }
+
+#look { position: absolute; left: 42%; top: 0; right: 0; bottom: 0; }
+#stick-zone { position: absolute; left: 0; top: 20%; width: 42%; bottom: 0; }
+#stick { position: absolute; left: calc(300 * var(--u)); top: calc(100% - 270 * var(--u)); width: calc(320 * var(--u)); height: calc(320 * var(--u)); transform: translate(-50%, -50%); background: url(ui_ring.png) center / 100% 100%, rgba(0, 0, 0, .28); border-radius: 50%; pointer-events: none; }
+#knob { position: absolute; left: 50%; top: 50%; width: 42%; height: 42%; transform: translate(-50%, -50%); background: rgba(255, 255, 255, .75); border-radius: 50%; will-change: transform; }
+.round { position: absolute; width: calc(170 * var(--u)); height: calc(170 * var(--u)); transform: translate(50%, 50%); border: 0; border-radius: 50%; background: rgba(0, 0, 0, .35); }
+.round::before, .round::after { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: url(ui_ring.png) center / 100% 100%; opacity: .85; }
+.round::after { left: 20%; top: 20%; right: 20%; bottom: 20%; background-image: var(--icon); }
+.round.held, .round.on { background: rgba(242, 158, 51, .85); }
+#run { right: calc(170 * var(--u)); bottom: calc(380 * var(--u)); --icon: url(ui_run.png); }
+#jump { right: calc(330 * var(--u)); bottom: calc(180 * var(--u)); --icon: url(ui_jump.png); }
+#pause { right: calc(90 * var(--u)); bottom: calc(100% - 90 * var(--u)); width: calc(110 * var(--u)); height: calc(110 * var(--u)); --icon: url(ui_pause.png); }
+#pause::before { display: none; }
+#tag { position: absolute; left: calc(40 * var(--u)); top: calc(32 * var(--u)); font-size: calc(28 * var(--u)); opacity: .6; text-shadow: 0 0 4px #000; pointer-events: none; }
+
+#title { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, .55); pointer-events: none; }
+#title .at { font-size: calc(92 * var(--u)); font-weight: bold; text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 rgba(0, 0, 0, .7); }
+.panel { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(13, 15, 20, .88); }
+#map { background: none; }
+#plan { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#map-tools { pointer-events: none; }
+#map-tools button { position: absolute; bottom: calc(84 * var(--u)); pointer-events: auto; }
+#close-map { left: calc(40 * var(--u)); }
+#map-style { left: calc(370 * var(--u)); }
+#go-here { right: calc(40 * var(--u)); }
+#chosen { position: absolute; left: 50%; top: calc(24 * var(--u)); transform: translateX(-50%); padding: calc(14 * var(--u)) calc(28 * var(--u)); border-radius: calc(24 * var(--u)); background: rgba(18, 23, 31, .85); font-size: calc(34 * var(--u)); white-space: nowrap; }
+#map .attribution { position: absolute; left: 0; bottom: calc(12 * var(--u)); width: 100%; text-align: center; font-size: calc(22 * var(--u)); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 5px #000; }
+#menu { background: none; }
+#menu::before { content: ''; position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: #12171f; }
+
+/* Centred on the screen, --y layout pixels above the middle. */
+.at { position: absolute; left: 50%; top: calc(50% - var(--y) * var(--u)); transform: translate(-50%, -50%); white-space: nowrap; font-size: calc(var(--size, 38) * var(--u)); }
+button.at, .pair button, #map-tools button { width: calc(var(--width, 520) * var(--u)); height: calc(var(--height, 120) * var(--u)); border: 0; border-radius: calc(24 * var(--u)); background: #404a59; color: #fff; font: bold calc(var(--size, 42) * var(--u)) Roboto, Arial, sans-serif; }
+button.main, #map-tools .main { background: var(--accent); }
+button:active { filter: brightness(1.25); }
+button:disabled { opacity: .6; }
+.at.small-print { width: 96%; transform: translate(-50%, 0); text-align: center; white-space: normal; }
+.small-print div + div { margin-top: calc(16 * var(--u)); font-size: calc(24 * var(--u)); }
+.pair { display: flex; }
+.pair button { margin: 0 calc(12 * var(--u)); }
+.soft { color: var(--soft); }
+.faint { color: rgba(255, 255, 255, .6); }
+input[type=range] { -webkit-appearance: none; width: calc(620 * var(--u)); height: calc(80 * var(--u)); background: none; }
+input[type=range]::-webkit-slider-runnable-track { height: calc(16 * var(--u)); border-radius: calc(8 * var(--u)); background: var(--accent); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: calc(60 * var(--u)); height: calc(60 * var(--u)); margin-top: calc(-22 * var(--u)); border-radius: 50%; background: #fff; }
+
+#sources { background: #12171f; }
+#licences { position: absolute; left: calc(var(--left) + 60 * var(--u)); right: calc(var(--right) + 60 * var(--u)); top: calc(var(--top) + 50 * var(--u)); bottom: calc(var(--bottom) + 190 * var(--u)); overflow: auto; touch-action: pan-y; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--soft); font: calc(30 * var(--u))/1.4 Roboto, Arial, sans-serif; }
+
+#problem { background: #12171f; padding: 6vh 8vw; overflow: auto; touch-action: auto; }
+#problem h1 { font-size: 24px; margin-bottom: 12px; }
+#problem p { font-size: 16px; line-height: 1.45; margin-bottom: 12px; }
+#problem pre { font-size: 11px; opacity: .7; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="controls" hidden>
+  <div id="look"></div>
+  <div id="stick-zone"><div id="stick"><div id="knob"></div></div></div>
+  <button id="run" class="round" aria-label="Run"></button>
+  <button id="jump" class="round" aria-label="Jump"></button>
+  <button id="pause" class="round" aria-label="Pause"></button>
+  <div id="tag">Phone preview<span id="clock"></span></div>
+</div>
+
+<div id="title" hidden><div class="at" style="--y: 21.6">Welcome Home &mdash; Panwadi</div></div>
+
+<div id="paused" class="panel" hidden>
+  <div class="at" style="--y: 452; --size: 64"><b>Paused</b></div>
+  <div class="at pair" style="--y: 345">
+    <button id="resume" class="main">Resume</button>
+    <button id="to-menu" style="--width: 360">Main menu</button>
+  </div>
+  <div class="at soft" style="--y: 248; --size: 34">Camera sensitivity</div>
+  <input id="sensitivity" class="at" type="range" step="0.01" style="--y: 192">
+  <div class="at pair" style="--y: 86">
+    <button id="time" style="--width: 440; --height: 100; --size: 34"></button>
+    <button id="weather" style="--width: 440; --height: 100; --size: 34"></button>
+  </div>
+  <div class="at pair" style="--y: -38">
+    <button id="open-map" class="main" style="--width: 320; --height: 100; --size: 34">Village map</button>
+    <button id="to-stop" style="--width: 360; --height: 100; --size: 34">Go to the bus stop</button>
+    <button id="to-village" style="--width: 360; --height: 100; --size: 34">Go to the houses</button>
+  </div>
+  <div id="location" class="at soft" style="--y: -144; --size: 36"></div>
+  <div class="at pair" style="--y: -240">
+    <button id="street-view" style="--width: 440; --height: 100; --size: 34">Real place: Street View</button>
+    <button id="satellite" style="--width: 440; --height: 100; --size: 34">Real place: satellite</button>
+  </div>
+  <div class="at faint small-print" style="--y: -310; --size: 24"><div id="details"></div><div class="attribution"></div></div>
+</div>
+
+<div id="map" class="panel" hidden>
+  <canvas id="plan"></canvas>
+  <div id="map-tools">
+    <div id="chosen"></div>
+    <button id="close-map" style="--width: 300; --height: 110">Back</button>
+    <button id="map-style" style="--width: 300; --height: 110">Plan</button>
+    <button id="go-here" class="main" style="--width: 300; --height: 110">Go here</button>
+    <div class="attribution"></div>
+  </div>
+</div>
+
+<div id="sources" class="panel" hidden>
+  <pre id="licences"></pre>
+  <button id="close-sources" class="at" style="--y: -445; --width: 300; --height: 110">Back</button>
+</div>
+
+<div id="menu">
+  <div class="at" style="--y: 300; --size: 190"><b>PANWADI</b></div>
+  <div class="at" style="--y: 160; --size: 64; color: var(--accent)"><b>THE HOMECOMING</b></div>
+  <div class="at soft" style="--y: 85">Shajapur, Madhya Pradesh, India</div>
+  <button id="play" class="at main" style="--y: -60; --width: 620; --height: 130" disabled>Loading</button>
+  <div class="at pair" style="--y: -215">
+    <button id="show-sources" style="--width: 400; --height: 110; --size: 34">Sources and licences</button>
+    <button id="quit" style="--width: 196; --height: 110; --size: 34">Quit</button>
+  </div>
+  <div class="at small-print" style="--y: -305; --size: 30"><div class="soft">Phone preview, not the final game. <span id="guessed">Guessed or worked out: many lanes and which of them are paved, exact bus stop, number of floors, looks, roofs and doors of houses, power poles and lamps, platforms around trees, kinds of trees</span></div><div class="faint attribution"></div></div>
+</div>
+
+<div id="problem" class="panel" hidden><h1>The preview stopped</h1><p id="problem-text"></p><p>Please take a screenshot of this page and send it.</p><pre id="problem-details"></pre></div>
+
+<script>
+// Old syntax on purpose: this must also run where the game itself cannot.
+window.showProblem = function (text, details) {
+  var panel = document.getElementById('problem');
+  if (!panel.hidden) return;
+  panel.hidden = false;
+  if (window.PanwadiApp) window.PanwadiApp.setPlaying(false);
+  document.getElementById('problem-text').textContent = text;
+  document.getElementById('problem-details').textContent = (details || '') + '\n' + navigator.userAgent;
+};
+window.addEventListener('error', function (event) {
+  window.showProblem(event.message || 'A file of the preview could not be loaded.', event.error && event.error.stack);
+});
+window.addEventListener('unhandledrejection', function (event) {
+  window.showProblem(String(event.reason && event.reason.message || event.reason), event.reason && event.reason.stack);
+});
+/** Called by MainActivity.java: the parts of the screen under the camera hole or rounded corners, in page pixels. */
+window.setInsets = function (left, top, right, bottom) {
+  var style = document.documentElement.style;
+  style.setProperty('--left', left + 'px');
+  style.setProperty('--top', top + 'px');
+  style.setProperty('--right', right + 'px');
+  style.setProperty('--bottom', bottom + 'px');
+};
+// Missing in the browser part of Android 9 to 11 phones that were never updated. three.js only uses them to clean up, and the game throws nothing away.
+window.WeakRef = window.WeakRef || function (target) { this.deref = function () { return target; }; };
+window.FinalizationRegistry = window.FinalizationRegistry || function () { this.register = this.unregister = function () {}; };
+if (!window.AbortController) window.showProblem('The browser inside this phone is too old. Please update "Android System WebView" and "Chrome" in the Play Store, then open the preview again.');
+</script>
+<script src="game.js"></script>
+</body>
+</html>

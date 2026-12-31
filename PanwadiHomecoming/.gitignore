@@ -1,0 +1,23 @@
+# Unity recreates these
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Bb]uild/
+/[Bb]uilds/
+/[Mm]emoryCaptures/
+*.csproj
+*.sln
+*.slnx
+*.apk
+*.aab
+
+# Editors
+.vs/
+.idea/
+
+# Never commit signing keys or service secrets
+*.keystore
+*.jks
+.env

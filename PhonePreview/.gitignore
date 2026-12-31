@@ -1,0 +1,4 @@
+# The key that signs the preview, and its password. Keep a private copy: without them a newer preview cannot be installed over an older one.
+/signing/
+# Older versions stay on the computer. Only the newest app is in the repository.
+/older/

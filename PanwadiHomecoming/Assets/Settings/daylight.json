@@ -1,0 +1,26 @@
+{
+  "latitude": 23.504,
+  "declination": -23.2,
+  "noon": 12.45,
+  "hoursPerMinute": 1,
+  "nightHoursPerMinute": 2,
+  "nightFrom": 19.4,
+  "nightTo": 5.3,
+  "start": 15.2,
+  "looks": [
+    { "hour": 0,    "light": "#a9bde6", "strength": 0.34, "above": "#36456a", "below": "#2b2f3b", "haze": "#161f33", "low": "#1b2842", "high": "#090f20", "glow": "#000000", "clear": 150, "end": 800, "stars": 1,   "lamps": 1 },
+    { "hour": 5.4,  "light": "#a9bde6", "strength": 0.3,  "above": "#36456a", "below": "#2b2f3b", "haze": "#1b2439", "low": "#222e4a", "high": "#0b1226", "glow": "#000000", "clear": 130, "end": 760, "stars": 1,   "lamps": 1 },
+    { "hour": 6.4,  "light": "#c8b4c0", "strength": 0,    "above": "#59637f", "below": "#4b4a50", "haze": "#84809a", "low": "#b78f8c", "high": "#40557f", "glow": "#6b3a26", "clear": 70,  "end": 620, "stars": 0.2, "lamps": 1 },
+    { "hour": 7.2,  "light": "#ff9b5c", "strength": 0.35, "above": "#7e8199", "below": "#6e6258", "haze": "#d6b39b", "low": "#e6b896", "high": "#6e8db9", "glow": "#ff9a55", "clear": 60,  "end": 600, "stars": 0,   "lamps": 0.3 },
+    { "hour": 7.9,  "light": "#ffc489", "strength": 1,    "above": "#8f96a8", "below": "#867b69", "haze": "#d2c5b5", "low": "#d8ccbf", "high": "#789fcd", "glow": "#ffc07a", "clear": 80,  "end": 700, "stars": 0,   "lamps": 0 },
+    { "hour": 9.5,  "light": "#ffe6c4", "strength": 1.35, "above": "#98a2af", "below": "#8c836e", "haze": "#cacbc9", "low": "#c8d2d6", "high": "#78a3d3", "glow": "#ffdca6", "clear": 150, "end": 850, "stars": 0,   "lamps": 0 },
+    { "hour": 12.45,"light": "#fff3e0", "strength": 1.5,  "above": "#9ca6b3", "below": "#90866f", "haze": "#c9cdcc", "low": "#c6d3d9", "high": "#739fd5", "glow": "#ffe9c4", "clear": 160, "end": 870, "stars": 0,   "lamps": 0 },
+    { "hour": 15,   "light": "#ffedcc", "strength": 1.4,  "above": "#99a2ad", "below": "#8e836d", "haze": "#c7c9c4", "low": "#c7d0d2", "high": "#7fa6cf", "glow": "#ffdb9e", "clear": 150, "end": 850, "stars": 0,   "lamps": 0 },
+    { "hour": 16.6, "light": "#ffd9a0", "strength": 1.2,  "above": "#959aa5", "below": "#8b7d66", "haze": "#d1c3ab", "low": "#d6c8b3", "high": "#7d9fc6", "glow": "#ffc680", "clear": 140, "end": 830, "stars": 0,   "lamps": 0 },
+    { "hour": 17.35,"light": "#ffae63", "strength": 0.85, "above": "#878699", "below": "#7b6b5c", "haze": "#dbb089", "low": "#e6b286", "high": "#7391bb", "glow": "#ffa050", "clear": 120, "end": 800, "stars": 0,   "lamps": 0 },
+    { "hour": 17.75,"light": "#ff8446", "strength": 0.3,  "above": "#70748f", "below": "#64595a", "haze": "#ca917a", "low": "#dd966a", "high": "#5d77a8", "glow": "#ff7a3c", "clear": 110, "end": 780, "stars": 0,   "lamps": 0.5 },
+    { "hour": 18.4, "light": "#c8b4c0", "strength": 0,    "above": "#4c5777", "below": "#414252", "haze": "#7a6d80", "low": "#9f7a7c", "high": "#344870", "glow": "#5a2f24", "clear": 120, "end": 780, "stars": 0.25,"lamps": 1 },
+    { "hour": 19.3, "light": "#a9bde6", "strength": 0.3,  "above": "#36456a", "below": "#2b2f3b", "haze": "#1a2338", "low": "#1f2c48", "high": "#0b1226", "glow": "#000000", "clear": 150, "end": 800, "stars": 0.95,"lamps": 1 },
+    { "hour": 24,   "light": "#a9bde6", "strength": 0.34, "above": "#36456a", "below": "#2b2f3b", "haze": "#161f33", "low": "#1b2842", "high": "#090f20", "glow": "#000000", "clear": 150, "end": 800, "stars": 1,   "lamps": 1 }
+  ]
+}

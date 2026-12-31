@@ -1,0 +1,11 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"habitationId":446816,"category":"Education","name":"Higher Secandary School Jaloda"},"geometry":{"type":"Point","coordinates":[76.410663595529,23.513224496863]}},
+{"type":"Feature","properties":{"habitationId":821138,"category":"Agro","name":"haat bazar"},"geometry":{"type":"Point","coordinates":[76.40230335,23.50410911]}},
+{"type":"Feature","properties":{"habitationId":446816,"category":"Transport/Admin","name":"Fuel station"},"geometry":{"type":"Point","coordinates":[76.41052102,23.51258379]}},
+{"type":"Feature","properties":{"habitationId":9665,"category":"Agro","name":"cold storage"},"geometry":{"type":"Point","coordinates":[76.39055449,23.49628635]}},
+{"type":"Feature","properties":{"habitationId":821138,"category":"Transport/Admin","name":"Gram panchyt headquarter"},"geometry":{"type":"Point","coordinates":[76.40316934,23.50465182]}},
+{"type":"Feature","properties":{"habitationId":821138,"category":"Transport/Admin","name":"bank"},"geometry":{"type":"Point","coordinates":[76.40429101,23.50492208]}},
+{"type":"Feature","properties":{"habitationId":1070853,"category":"Education","name":"High school"},"geometry":{"type":"Point","coordinates":[76.41182654,23.50502753]}},
+{"type":"Feature","properties":{"habitationId":821138,"category":"Education","name":"higher secondary School"},"geometry":{"type":"Point","coordinates":[76.40340357,23.50506295]}},
+{"type":"Feature","properties":{"habitationId":446816,"category":"Transport/Admin","name":"Panchayat hedquarter"},"geometry":{"type":"Point","coordinates":[76.408649381562,23.522082364984]}}
+]}

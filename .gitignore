@@ -1,0 +1,15 @@
+# Private: signing keys, passwords, settings of one person
+signing/
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pem
+.env
+.env.*
+local.properties
+
+# Made by tools
+node_modules/
+.DS_Store
+Thumbs.db

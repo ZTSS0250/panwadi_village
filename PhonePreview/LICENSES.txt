@@ -1,0 +1,122 @@
+PANWADI: THE HOMECOMING, phone preview
+
+MAP DATA
+The map was made from the open data below, and everything was changed on the way: lines were moved by a few metres
+to fit each other, overlaps were cut away, trees were moved off roads and houses, and lanes that no source contains
+were worked out from the gaps between the houses. None of the organisations below has checked or approved this app.
+
+Roads, railway, river
+- © OpenStreetMap contributors, Open Database License 1.0, https://www.openstreetmap.org/copyright
+- Overture Maps Foundation, with data from TomTom, Open Database License 1.0, https://docs.overturemaps.org/attribution/
+- Road detections from Microsoft, mined from Bing Maps imagery, Open Database License 1.0, https://github.com/microsoft/RoadDetections
+- AI detected roads, Copyright (c) 2019 Facebook, Inc. and its affiliates, MIT License (the MIT text is below),
+  https://github.com/facebookmicrosites/Open-Mapping-At-Facebook
+- Ministry of Rural Development, 2022. PMGSY Rural Connectivity Datasets, https://geosadak-pmgsy.nic.in/opendata/ .
+  Published under India's Government Open Data License: https://data.gov.in/government-open-data-license-india ,
+  text: https://www.data.gov.in/Godl
+
+Trees
+- Meta and World Resources Institude (WRI) - 2026. Version 2 High Resolution Canopy Height Maps (CHMv2). Source imagery
+  for CHM © 2016 Vantor. Accessed 30 December 2026.
+- Meta and World Resources Institude (WRI) - 2024. High Resolution Canopy Height Maps (CHM). Source imagery for CHM
+  © 2016 Maxar. Accessed 30 December 2026.
+  Both CC BY 4.0, https://registry.opendata.aws/dataforgood-fb-forestsv2/ , changed. The spelling is the publisher's.
+
+Fields
+- Field boundaries: Fields of The World (FTW) global predictions, Taylor Geospatial and Microsoft AI for Good Research
+  Lab, CC BY 4.0, https://source.coop/ftw , changed. They are computer predictions, not land records.
+
+Satellite picture, colours of the ground, greenness of the fields, course of the river, pond, eleven metal roofs
+- Contains modified Copernicus Sentinel data 2016-2026 (the picture: 14 December 2026)
+
+Heights of the land
+- GEM-15 v1.1. This dataset is produced by Google. CC BY 4.0, changed,
+  https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1
+- The river was searched along its line in OpenStreetMap: © OpenStreetMap contributors, Open Database License 1.0
+
+Course of the dry stream in the south
+- produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided
+  under COPERNICUS by the European Union and ESA; all rights reserved
+- The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any
+  use of the Copernicus WorldDEM-30
+
+Names and positions of places
+- Panchayat, school, haat, petrol pump: PMGSY Rural Connectivity Datasets, as above
+- Bank: Wikidata, https://www.wikidata.org/wiki/Q65989563 , CC0
+- Bus stand, Ramlal Chowk, well, and that some lanes are paved: contains information from India Data Portal (Reserve
+  Bank of India, Central Ground Water Board, Mission Antyodaya survey 2020), https://indiadataportal.com , which is
+  made available under the ODC Attribution License:
+  https://opendatacommons.org/licenses/by/1-0/
+- Restaurant: Overture Maps Foundation, data from Meta, CDLA Permissive 2.0, https://cdla.dev/permissive-2-0/
+
+The combined map data inside this app is available under the Open Database License 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Houses
+- House outlines: Google Open Buildings v3, CC BY 4.0, https://sites.research.google/gr/open-buildings/ , changed
+- House heights, and the year in which new houses appear: Google Open Buildings 2.5D Temporal Dataset v1, CC BY 4.0,
+  contains modified Copernicus Sentinel data 2016-2023, changed
+- When the ground was first built up: World Settlement Footprint Evolution © DLR 2021, CC BY 4.0,
+  https://download.geoservice.dlr.de/WSF_EVO/ , changed
+- Shares of old houses and of the kinds of roofs: Office of the Registrar General & Census Commissioner, India.
+  Population Census 2011. Table HL-14: Percentage of households to total households by amenities and assets,
+  Madhya Pradesh, district Shajapur - 2011. Which house has which wall and roof is invented, apart from eleven
+  large metal roofs that the satellite pictures show.
+  Text of CC BY 4.0, also for the heights, trees and fields: https://creativecommons.org/licenses/by/4.0/
+- Further outlines: Microsoft Global ML Building Footprints, CDLA Permissive 2.0,
+  https://github.com/microsoft/GlobalMLBuildingFootprints , licence text: https://cdla.dev/permissive-2-0/
+
+Light, weather and birds
+- Clouds, stars, rain, lamps, lit windows and all birds were drawn and modelled for this app. The path of the sun is
+  worked out for the place of the village and for December.
+
+CHARACTER AND ANIMATIONS
+Microsoft Rocketbox Avatar Library, https://github.com/microsoft/Microsoft-Rocketbox
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+THREE.JS
+https://threejs.org
+
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Panwadi Preview</string>
+    <string name="no_webview">This preview needs \"Android System WebView\". Please install, enable or update it in the Play Store, then open the preview again.</string>
+    <string name="no_maps">This phone has no app that opens Google Maps.</string>
+    <string name="keeps_stopping">The preview keeps running out of memory on this phone. Please close other apps and open it again.</string>
+
+    <color name="dark">#12171F</color>
+
+    <!-- Items that older Android versions do not know are moved to versioned files by aapt2. -->
+    <style name="Game" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/dark</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowSplashScreenBackground">@color/dark</item>
+    </style>
+</resources>

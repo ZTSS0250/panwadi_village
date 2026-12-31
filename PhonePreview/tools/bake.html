@@ -1,0 +1,177 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Opened by bake.mjs. Shrinks the textures and turns the FBX character into one compact GLB file. -->
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
+<script type="module">
+import { AnimationMixer, BufferAttribute, BufferGeometry, LoadingManager, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const Pictures = [
+  ['/environment/building_atlas.png', 2048, 0.88], ['/environment/foliage.png', 1024, 0.88, 'mask'], ['/source/satellite.png', 1024, 0.9], ['/environment/sign_bus_stop.png', 1024, 0.9],
+  ['/environment/ground_crop.png', 1024, 0.86], ['/environment/ground_soil.png', 1024, 0.86], ['/environment/ground_dirt.png', 1024, 0.86], ['/environment/ground_scrub.png', 1024, 0.86],
+  ['/environment/concrete.png', 512, 0.88], ['/environment/clouds.png', 512, 0.9], ['/environment/window_light.png', 512, 0.9], ['/environment/road_highway.png', 1024, 0.88], ['/environment/road_village.png', 1024, 0.88], ['/environment/road_lane.png', 1024, 0.88], ['/environment/rail_ballast.png', 1024, 0.88],
+  ['/character/businessman_body_color.png', 1024, 0.9], ['/character/businessman_head_color.png', 1024, 0.92],
+  ['/character/businessman_body_normal.png', 512, 0.95], ['/character/businessman_head_normal.png', 512, 0.95]
+];
+
+const save = (name, body) => fetch(`/save/${name}`, { method: 'POST', body });
+
+/** JPEG cannot be see-through. With "mask", the holes are saved as a second, grey picture. */
+async function shrink([url, largest, quality, mask]) {
+  const picture = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const scale = Math.min(1, largest / Math.max(picture.width, picture.height));
+  const canvas = new OffscreenCanvas(Math.round(picture.width * scale), Math.round(picture.height * scale));
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  const { data: pixels } = context.getImageData(0, 0, canvas.width, canvas.height);
+  let seeThrough = 0;
+  for (let i = 3; i < pixels.length; i += 4) if (pixels[i] < 255) seeThrough++;
+  const name = url.split('/').pop().replace('.png', '.jpg');
+  if (mask) {
+    await splitPicture(url, name);
+    return;
+  }
+
+  const file = await canvas.convertToBlob({ type: 'image/jpeg', quality });
+  await save(name, file);
+  console.log(`${name}: ${picture.width}x${picture.height} -> ${canvas.width}x${canvas.height}, ${Math.round(file.size / 1024)} KB${seeThrough ? `, ${seeThrough} SEE-THROUGH PIXELS LOST` : ''}`);
+}
+
+/** Reads the colours behind the holes too, which a canvas would throw away: the picture is drawn without its transparency by WebGL. */
+async function splitPicture(url, name) {
+  const picture = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const { width, height } = picture, gl = new OffscreenCanvas(width, height).getContext('webgl2');
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D), 0);
+  const pixels = new Uint8Array(width * height * 4);
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+
+  for (const [file, quality, value] of [[name, 0.88, (i, k) => pixels[i + k]], [name.replace('.jpg', '_mask.jpg'), 0.8, i => pixels[i + 3]]]) {
+    const canvas = new OffscreenCanvas(width, height), context = canvas.getContext('2d'), image = context.createImageData(width, height);
+    for (let i = 0; i < pixels.length; i += 4) image.data.set([value(i, 0), value(i, 1), value(i, 2), 255], i);
+    context.putImageData(image, 0, 0);
+    const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality });
+    await save(file, blob);
+    console.log(`${file}: ${width}x${height}, ${Math.round(blob.size / 1024)} KB`);
+  }
+}
+
+async function character() {
+  // Its own manager, so the replaced texture addresses do not affect anything else.
+  const loader = new FBXLoader(new LoadingManager());
+  loader.manager.setURLModifier(url => (/\.(tga|png|jpg)$/i.test(url) ? 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' : url));
+  const model = await loader.loadAsync('/model/Businessman.fbx');
+  const parts = [], bones = new Set();
+  model.traverse(part => {
+    parts.push(part);
+    bones.add(part.name);
+  });
+  for (const part of parts) {
+    if (part.isMesh) splitByMaterial(part);
+    if (part.isLight) part.removeFromParent();
+  }
+
+  const clips = [];
+  for (const name of ['Idle', 'Walk', 'Run']) {
+    const clip = (await loader.loadAsync(`/model/Businessman_${name}.fbx`)).animations[0];
+    clip.name = name;
+    const before = clip.tracks.length;
+    clip.tracks = clip.tracks.filter(track => {
+      const [bone, property] = track.name.split('.');
+      if (!bones.has(bone)) return false;
+      const size = track.getValueSize();
+      const still = track.values.every((value, i) => Math.abs(value - track.values[i % size]) < 1e-4);
+      // Forward travel is left out: the player's movement moves the character, the clip only moves the legs.
+      if (track.name === 'Bip01.position') for (let i = 2; i < track.values.length; i += 3) track.values[i] = track.values[2];
+      if (still && track.name !== 'Bip01.position') {
+        const target = model.getObjectByName(bone)[property === 'quaternion' ? 'quaternion' : property].toArray();
+        if (track.values.slice(0, size).every((value, i) => Math.abs(value - target[i]) < 1e-3)) return false;
+      }
+
+      if (still) {
+        track.times = track.times.slice(0, 1);
+        track.values = track.values.slice(0, size);
+      } else if (name === 'Idle') {
+        thin(track, size);
+      }
+
+      return true;
+    });
+    clips.push(clip);
+    console.log(`${name}: ${clip.duration.toFixed(3)} s, ${before} tracks -> ${clip.tracks.length}, ${clip.tracks.reduce((sum, t) => sum + t.times.length, 0)} keys`);
+  }
+
+  compareSteps(model, clips[1], clips[2]);
+  const file = await new GLTFExporter().parseAsync(model, { binary: true, animations: clips, onlyVisible: false });
+  await save('businessman.glb', file);
+  console.log(`businessman.glb: ${Math.round(file.byteLength / 1024)} KB`);
+}
+
+/** One mesh per material, with shared corners stored once. */
+function splitByMaterial(mesh) {
+  const { attributes, groups } = mesh.geometry;
+  [].concat(mesh.material).forEach(({ name }, index) => {
+    const geometry = new BufferGeometry();
+    for (const [key, { array, itemSize, normalized }] of Object.entries(attributes)) {
+      const pieces = groups.filter(group => group.materialIndex === index).map(({ start, count }) => array.subarray(start * itemSize, (start + count) * itemSize));
+      const joined = new array.constructor(pieces.reduce((sum, piece) => sum + piece.length, 0));
+      pieces.reduce((at, piece) => (joined.set(piece, at), at + piece.length), 0);
+      geometry.setAttribute(key, new BufferAttribute(joined, itemSize, normalized));
+    }
+
+    const part = new SkinnedMesh(mergeVertices(geometry), Object.assign(new MeshStandardMaterial(), { name }));
+    part.name = name;
+    part.position.copy(mesh.position);
+    part.quaternion.copy(mesh.quaternion);
+    part.scale.copy(mesh.scale);
+    mesh.parent.add(part);
+    part.bind(mesh.skeleton, mesh.bindMatrix);
+    console.log(`${name}: ${part.geometry.index.count / 3} triangles, ${geometry.attributes.position.count} corners -> ${part.geometry.attributes.position.count}`);
+  });
+  mesh.removeFromParent();
+}
+
+/** Standing still is slow movement: every third key is enough. */
+function thin(track, size) {
+  const keep = [...track.times.keys()].filter(i => i % 3 === 0 || i === track.times.length - 1);
+  track.values = Float32Array.from(keep.flatMap(i => [...track.values.slice(i * size, i * size + size)]));
+  track.times = Float32Array.from(keep, i => track.times[i]);
+}
+
+/** Finds out whether walking and running put the same foot forward at the same moment of their cycle. */
+function compareSteps(model, walk, run) {
+  const Samples = 60, at = new Vector3();
+  const find = name => { let bone; model.traverse(part => { if (part.name === name) bone = part; }); return bone; };
+  const left = find('Bip01_L_Foot'), right = find('Bip01_R_Foot');
+  const strides = [walk, run].map(clip => {
+    const mixer = new AnimationMixer(model);
+    mixer.clipAction(clip).play();
+    const stride = Array.from({ length: Samples }, (_, i) => {
+      mixer.setTime((clip.duration * i) / Samples);
+      model.updateMatrixWorld(true);
+      return left.getWorldPosition(at).z - right.getWorldPosition(at).z;
+    });
+    mixer.stopAllAction();
+    return stride;
+  });
+  const match = shift => strides[0].reduce((sum, value, i) => sum + value * strides[1][(i + shift) % Samples], 0);
+  const shifts = Array.from({ length: Samples }, (_, shift) => match(shift));
+  const best = shifts.indexOf(Math.max(...shifts));
+  const strength = shift => shifts[shift] / Math.sqrt(strides[0].reduce((s, v) => s + v * v, 0) * strides[1].reduce((s, v) => s + v * v, 0));
+  console.log(`steps: run matches walk best when it is ${(best / Samples).toFixed(3)} of a cycle ahead (agreement ${strength(best).toFixed(2)}; without a shift ${strength(0).toFixed(2)})`);
+}
+
+try {
+  if (!location.search.includes('character')) for (const picture of Pictures) await shrink(picture);
+  if (!location.search.includes('pictures')) await character();
+  window.finished = 'ok';
+} catch (error) {
+  console.log(`FAILED ${error.stack}`);
+  window.finished = 'failed';
+}
+</script>

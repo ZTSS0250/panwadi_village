@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<title>Panwadi ka naksha</title>
+<meta name="claude:search" content="Interactive village map of Panwadi with every house, lane, the highway, railway, river and pond over a satellite picture. A person taps to mark temples, the mosque, the bus stop and other places, draws or corrects lanes, and adds floors, colour and photos to houses. Full-screen map in field green and terracotta with marigold pins; also known as a village survey map or mapping tool.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Mukta:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--field:light-dark(#cfe0a6,#1d2a1a);--soil:light-dark(#efdcb4,#3b3224);--house:light-dark(#c9573a,#cf6a49);--edge:light-dark(#8e3722,#20100a);
+--lane:light-dark(#fffdf7,#b3a37f);--guess:light-dark(#f4e3b9,#5f5542);--verge:light-dark(#cdb486,#221c12);--road:light-dark(#ffe08a,#c2a452);--tar:light-dark(#474c55,#8b919b);
+--river:light-dark(#6fb0d8,#2a5d7d);--rail:light-dark(#262626,#d8d8d8);
+--bar:light-dark(#143a7b,#0f2650);--paper:light-dark(#ffffff,#151b26);--ink:light-dark(#14202e,#eef3f8);--soft:light-dark(#4f5b6b,#aab6c4);--line:light-dark(#d4dbe4,#2f3b4d);
+--mark:#ffb703;--on-mark:#221700;--bad:light-dark(#c4162a,#ff8088);--good:light-dark(#146c43,#74d6a6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{overflow:hidden;background:var(--field);color:var(--ink);font:16px/1.5 Mukta,"Noto Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+h1,h2,button,.chip,label b{font-family:"Baloo 2",Mukta,system-ui,sans-serif}
+h1{margin:0;font-size:21px;line-height:1.1}
+h2{margin:0 0 4px;font-size:24px;line-height:1.15}
+p{margin:0 0 12px}
+button{font-size:16px;font-weight:600;color:inherit;background:none;border:0;min-height:44px;padding:6px 14px;border-radius:12px;cursor:pointer}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-4px}
+header{position:absolute;inset:0 0 auto 0;background:var(--bar);color:#fff;padding:9px 14px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;--claude-color:#fff}
+header p{margin:0;font-size:14px;line-height:1.3;color:#d5e1f5}
+header div{flex:1}
+#jump{position:absolute;top:64px;left:0;right:0;display:flex;gap:8px;padding:8px 12px;overflow-x:auto;scrollbar-width:none;pointer-events:none}
+#jump button{flex:none;pointer-events:auto;background:var(--paper);color:var(--ink);border-radius:22px;font-size:15px;box-shadow:0 1px 4px #0004}
+#zoom{position:absolute;right:12px;bottom:84px;display:grid;gap:8px}
+#zoom button{width:48px;height:48px;padding:0;background:var(--paper);box-shadow:0 1px 4px #0004;display:grid;place-items:center}
+nav{position:absolute;inset:auto 0 0 0;height:68px;background:var(--bar);color:#fff;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+nav button{border-radius:0;padding:6px 2px;font-size:14px;line-height:1.1;display:grid;justify-items:center;align-content:center;gap:4px;color:#d5e1f5}
+nav button[aria-pressed=true]{background:var(--mark);color:var(--on-mark)}
+svg{width:24px;height:24px;fill:currentColor;flex:none}
+#tip{position:absolute;left:12px;right:12px;top:64px;background:var(--mark);color:var(--on-mark);border-radius:14px;padding:10px 12px;font-weight:600;display:flex;flex-wrap:wrap;gap:8px;align-items:center;box-shadow:0 2px 8px #0005}
+#tip span{flex:1 1 190px}
+#tip button{background:var(--on-mark);color:#fff}
+#tip button:disabled{opacity:.45}
+#sheet{position:absolute;inset:auto 0 68px 0;max-height:min(58%,480px);overflow-y:auto;background:var(--paper);border-radius:20px 20px 0 0;padding:16px 16px 18px;box-shadow:0 -3px 16px #0004}
+#sheet header{all:unset;display:flex;align-items:flex-start;gap:10px}
+#sheet header h2{flex:1;overflow-wrap:anywhere}
+.x{margin:-6px -8px 0 0;font-size:15px;color:var(--soft)}
+.kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}
+.kinds button{display:grid;justify-items:center;align-content:center;gap:5px;min-height:82px;padding:8px 4px;line-height:1.1;font-size:15px;background:color-mix(in srgb,var(--bar) 9%,var(--paper));position:relative}
+.kinds svg{width:30px;height:30px}
+.kinds button.done{background:var(--mark);color:var(--on-mark)}
+.kinds small{font:600 13px/1 Mukta,sans-serif}
+fieldset{border:0;margin:0 0 12px;padding:0}
+legend,label b{display:block;font-weight:600;font-size:15px;margin-bottom:5px;padding:0}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:4px 14px;border:2px solid var(--line);border-radius:22px;font-weight:600;font-size:15px;cursor:pointer}
+.chip input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.chip:has(:checked){border-color:var(--mark);background:var(--mark);color:var(--on-mark)}
+.chip:has(:focus-visible){outline:3px solid var(--mark);outline-offset:2px}
+.chip i{width:20px;height:20px;border-radius:50%;border:1px solid #0006}
+input[type=text],textarea{width:100%;font:inherit;color:inherit;background:transparent;border:2px solid var(--line);border-radius:12px;padding:9px 12px;display:block}
+textarea{min-height:68px;resize:vertical}
+label.wide{display:block;margin-bottom:12px}
+.main{background:var(--bar);color:#fff;padding-inline:22px}
+.bad{color:var(--bad)}
+.shots{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.shots figure{margin:0;position:relative}
+.shots img{width:84px;height:84px;object-fit:cover;border-radius:12px;display:block;background:var(--line)}
+.shots button{position:absolute;right:3px;top:3px;min-height:32px;width:32px;padding:0;border-radius:50%;background:#000b;color:#fff;font-size:15px}
+.pick{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 16px;border:2px dashed var(--soft);border-radius:12px;font:600 15px "Baloo 2",Mukta,sans-serif;cursor:pointer}
+.pick input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.list{list-style:none;margin:8px 0 0;padding:0}
+.list button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:8px 4px;border-radius:0;border-bottom:1px solid var(--line);line-height:1.25}
+.list svg{width:26px;height:26px}
+.list small{display:block;font:14px/1.3 Mukta,sans-serif;color:var(--soft)}
+.fine{font-size:14px;color:var(--soft)}
+.fine a{color:inherit}
+@media(min-width:760px){
+#sheet{inset:76px auto auto 14px;width:372px;max-height:calc(100% - 164px);border-radius:20px;box-shadow:0 3px 18px #0005}
+#jump{left:400px;top:68px}#tip{left:400px;right:auto;max-width:560px;top:76px}
+nav{inset:auto auto 14px 14px;width:372px;border-radius:18px;overflow:hidden}#zoom{bottom:20px;right:16px}}
+</style>
+</head>
+<body>
+<canvas id="map" tabindex="0" role="img" aria-label="Panwadi ka naksha: ghar, galiyan, highway, railway aur nadi. Ungli se khisko, do ungliyon se zoom karo."></canvas>
+<header>
+  <div><h1>Panwadi ka naksha</h1><p id="status" role="status">Naksha khul raha hai…</p></div>
+  <claude-share></claude-share>
+</header>
+<div id="jump" aria-label="Gaon ke hisse">
+  <button data-go="90,60,520">Mukhya gaon</button>
+  <button data-go="-430,100,460">Highway aur railway ke beech</button>
+  <button data-go="-800,85,560">Highway ke us paar</button>
+  <button data-go="-300,50,2000">Poora naksha</button>
+</div>
+<div id="tip" hidden></div>
+<div id="zoom">
+  <button id="in" aria-label="Zoom andar"><svg viewBox="0 0 24 24"><path d="M10.500 4h3v6.500H20v3h-6.500V20h-3v-6.500H4v-3h6.500z"/></svg></button>
+  <button id="out" aria-label="Zoom bahar"><svg viewBox="0 0 24 24"><path d="M4 10.500h16v3H4z"/></svg></button>
+</div>
+<section id="sheet" hidden></section>
+<nav aria-label="Kya karna hai">
+  <button data-mode="look" aria-pressed="true"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 5c5 0 9 4 11 7-2 3-6 7-11 7S3 15 1 12c2-3 6-7 11-7zm0 2.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zm0 2.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>Dekho</button>
+  <button data-mode="place" aria-pressed="false"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1.500A7.500 7.500 0 0 1 19.500 9c0 5.500-7.500 13.500-7.500 13.500S4.500 14.500 4.500 9A7.500 7.500 0 0 1 12 1.500zm0 4.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Jagah batao</button>
+  <button data-mode="lane" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5.500 22a3.500 3.500 0 1 1 1.200-6.800l2.600-3.400A3.500 3.500 0 1 1 14.900 9l3.300 1A3.500 3.500 0 1 1 17.300 12.800l-3.400-1a3.500 3.500 0 0 1-2.200.9l-2.600 3.500A3.500 3.500 0 0 1 5.500 22z"/></svg>Gali banao</button>
+  <button data-mode="list" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 5h3v3H3zm5 0h13v3H8zM3 10.500h3v3H3zm5 0h13v3H8zM3 16h3v3H3zm5 0h13v3H8z"/></svg><span id="count">Mere nishaan</span></button>
+</nav>
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const Kinds = [
+  ['mandir', 'Mandir', 'M12 1v2.200l4.500 1.300L12 6v1.200c2.200 1.800 3.500 4 3.800 6.300H8.200C8.500 11.200 9.500 9 11 7.600V1zM5 15h14v2H5zm1 3h12v5h-4v-2.500a2 2 0 0 0-4 0V23H6z'],
+  ['masjid', 'Masjid', 'M12 1.500c.4 2 5.500 4 5.500 8.500h-11c0-4.500 5.100-6.500 5.500-8.500zM5.500 11.500h13V22H14v-3.500a2 2 0 0 0-4 0V22H5.500zM1.800 6.500 3 3.500l1.200 3V22H1.800zm18 0 1.200-3 1.200 3V22h-2.400z'],
+  ['bus_stop', 'Bus stop', 'M5 3h14a2 2 0 0 1 2 2v11.500a2 2 0 0 1-1 1.700V21h-3v-2H7v2H4v-2.800a2 2 0 0 1-1-1.700V5a2 2 0 0 1 2-2zm0 3v5h14V6zm1 7.500v2h3v-2zm9 0v2h3v-2z'],
+  ['phatak', 'Railway phatak', 'm4 2.500 8 5.700 8-5.700L21.600 5l-7 5 7 5-1.600 2.500-8-5.700-8 5.700L2.400 15l7-5-7-5zM10.700 16h2.600v7h-2.600z'],
+  ['ghar', 'Mera ghar', 'M12 2.500 23 12h-3v9.500h-6V15h-4v6.500H4V12H1z'],
+  ['school', 'School', 'm12 3 11 5.200-11 5.300L1 8.200zM5.500 12l6.500 3.200 6.500-3.200v5c0 1.600-3 3.300-6.500 3.300s-6.500-1.700-6.500-3.300zM20.500 10.500H22v7h-1.500z'],
+  ['panchayat', 'Panchayat', 'M11.300 1h1.200v.5l4.200 1.700-4.200 1.700V7h-1.200zM3 8.500h18v3H3zM4 13h3v6H4zm6.500 0h3v6h-3zM17 13h3v6h-3zM2 20.500h20V23H2z'],
+  ['dukaan', 'Dukaan', 'M4 3h16l2 6.500a2.700 2.700 0 0 1-4.500 1.300 3 3 0 0 1-4 0h-3a3 3 0 0 1-4 0A2.700 2.700 0 0 1 2 9.500zM4 13.500h16V21h-6v-5h-4v5H4z'],
+  ['paani', 'Kuan / handpump', 'M12 1.500c4.200 5.200 7 8.700 7 12.700a7 7 0 0 1-14 0c0-4 2.800-7.500 7-12.700z'],
+  ['talab', 'Talab', 'M1 8c3-3 5-3 7.500-.8S14 9 16 7.200s4.500-2 7 .3v3.200c-2.500-2-4-2-6-.2s-5.500 2-8 0-4.500-2-8 .8zm0 8c3-3 5-3 7.500-.8S14 17 16 15.200s4.500-2 7 .3v3.200c-2.500-2-4-2-6-.2s-5.500 2-8 0-4.500-2-8 .8z'],
+  ['ped', 'Bada ped', 'M12 1.500a6 6 0 0 1 5.700 7.900A4.500 4.500 0 0 1 16.500 18h-3.200v5h-2.600v-5H7.500a4.500 4.500 0 0 1-1.200-8.600A6 6 0 0 1 12 1.500z'],
+  ['sawaal', 'Sawaal', 'M12 1.500a7 7 0 0 1 7 7c0 3-1.900 4.500-3.500 5.700-1 .8-1.500 1.300-1.500 2.300h-4c0-2.700 1.500-4.100 2.900-5.200 1.300-1 2.100-1.600 2.100-2.800a3 3 0 0 0-6 0H5a7 7 0 0 1 7-7zM10 18.500h4v4h-4z'],
+  ['aur', 'Kuch aur', 'M12 1.500A7.500 7.500 0 0 1 19.500 9c0 5.500-7.500 13.500-7.500 13.500S4.500 14.500 4.500 9A7.500 7.500 0 0 1 12 1.500zm0 4.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'],
+].map(([id, label, icon]) => ({ id, label, icon, path: new Path2D(icon) }));
+const kindOf = id => Kinds.find(kind => kind.id === id) ?? Kinds.at(-1);
+const iconOf = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${kindOf(id).icon}"/></svg>`;
+const Asked = ['mandir', 'masjid', 'bus_stop', 'phatak', 'ghar', 'dukaan'];
+const Colours = [['safed', 'Safed', '#f6f3ea'], ['peela', 'Peela', '#f2cf63'], ['neela', 'Neela', '#79b2e6'], ['hara', 'Hara', '#8ccb98'], ['gulabi', 'Gulabi', '#f3a4b6'], ['eent', 'Eent', '#b4563d'], ['mitti', 'Mitti', '#ab8558'], ['cement', 'Cement', '#a6a6a1']];
+const Choices = {
+  floors: ['Kitni manzil?', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4 ya zyada']]],
+  roof: ['Chhat kaisi hai?', [['pakki', 'Pakki'], ['kavelu', 'Kavelu'], ['teen', 'Teen'], ['kachchi', 'Kachchi']]],
+  colour: ['Deewar ka rang?', Colours],
+  use: ['Ye kya hai?', [['ghar', 'Ghar'], ['dukaan', 'Dukaan'], ['mandir', 'Mandir'], ['masjid', 'Masjid'], ['school', 'School'], ['sarkari', 'Sarkari'], ['bada', 'Pashu bada / godown']]],
+  surface: ['Zameen kaisi hai?', [['cement', 'Cement'], ['mitti', 'Mitti'], ['dambar', 'Dambar'], ['pathar', 'Pathar / paver']]],
+  width: ['Kitni chaudi hai?', [['paidal', 'Paidal ya bike'], ['gaadi', 'Car ya tractor'], ['badi', 'Do gaadiyan']]],
+};
+
+// ------------------------------------------------ map data
+
+const world = { house: [], lane: [], road: [], rail: [], river: [], pond: [], record: [] };
+const pairs = flat => Array.from({ length: flat.length / 2 }, (_, i) => [flat[i * 2], flat[i * 2 + 1]]);
+const trace = (path, points, closed) => {
+  points.forEach(([x, z], i) => (i ? path.lineTo(x, z) : path.moveTo(x, z)));
+  if (closed) path.closePath();
+};
+// Lanes by width: seen in satellite data, or guessed from the gaps between the houses.
+const shapes = { houses: new Path2D(), lanes: new Map(), guessed: new Map() };
+
+function readMap(records) {
+  for (const record of records) {
+    const item = record.p ? { ...record, points: pairs(record.p) } : record;
+    world[record.k]?.push(item);
+    if (record.k === 'house') {
+      trace(shapes.houses, item.points, true);
+      item.box = [Math.min(...item.points.map(p => p[0])), Math.max(...item.points.map(p => p[0])), Math.min(...item.points.map(p => p[1])), Math.max(...item.points.map(p => p[1]))];
+      item.x = (item.box[0] + item.box[1]) / 2;
+      item.z = (item.box[2] + item.box[3]) / 2;
+      item.id = `h_${Math.round(item.x)}_${Math.round(item.z)}`;
+    }
+    if (record.k === 'lane') {
+      const lanes = record.seen ? shapes.lanes : shapes.guessed;
+      if (!lanes.has(record.w)) lanes.set(record.w, new Path2D());
+      trace(lanes.get(record.w), item.points);
+    }
+    if (record.k === 'lane' || record.k === 'road') {
+      const middle = item.points[item.points.length >> 1];
+      item.id = `l_${Math.round(middle[0])}_${Math.round(middle[1])}`;
+    }
+  }
+}
+
+/** Seen from space on 14 December 2026. The map works without it. */
+const satellite = new Image();
+satellite.onload = () => { satellite.isReady = true; draw(); };
+satellite.src = 'satellite.png';
+
+// ------------------------------------------------ marks: saved in the page's database, or on this phone until that works
+
+const Draft = 'panwadi-nishaan';
+let saved = new Map(), waiting = new Map(), collection = null, assets = null, answered = false, trouble = '', sending = false, later = 0;
+try { waiting = new Map(Object.entries(JSON.parse(localStorage.getItem(Draft) ?? '{}'))); } catch {}
+const marks = () => new Map([...saved, ...waiting].filter(([, mark]) => mark));
+
+function keep() {
+  try { localStorage.setItem(Draft, JSON.stringify(Object.fromEntries(waiting))); } catch {}
+}
+
+function put(id, mark) {
+  waiting.set(id, mark);
+  keep();
+  changed();
+  send();
+}
+
+/** Sends one mark after the other; a null mark is a deletion. Nothing is sent before the saved marks have been read. */
+async function send() {
+  if (!collection || !answered || sending) return;
+  clearTimeout(later);
+  let isWorthRetrying = false;
+  sending = true;
+  for (const [id, mark] of [...waiting]) {
+    try {
+      if (mark) await collection.doc(id).set(mark);
+      else await collection.doc(id).delete();
+      if (mark) saved.set(id, mark);
+      else saved.delete(id);
+      if (waiting.get(id) === mark) waiting.delete(id);
+      trouble = '';
+    } catch (error) {
+      trouble = error?.code === 'invalid_argument' ? 'Aapko is page par likhne ki ijazat nahi hai.' : 'Save nahi ho paya. Nishaan is phone me surakshit hai.';
+      isWorthRetrying = error?.code !== 'invalid_argument';
+      break;
+    }
+  }
+  sending = false;
+  keep();
+  changed();
+  if (isWorthRetrying) later = setTimeout(send, 15000);
+  else if (!trouble && waiting.size) send();
+}
+
+async function connect() {
+  const use = name => Promise.resolve(window.claude?.use?.(name)).catch(() => null);
+  use('assets').then(result => {
+    if (!result) return;
+    assets = result;
+    if (!state.form) return;
+    readForm();
+    showSheet();
+  });
+  const slow = setTimeout(() => { if (!answered) { trouble = 'Abhi internet se jud nahi paya. Nishaan is phone me save honge.'; changed(); } }, 10000);
+  const db = await use('db');
+  if (!db) {
+    clearTimeout(slow);
+    trouble = 'Nishaan sirf is phone me save honge.';
+    changed();
+    return;
+  }
+  collection = db.collection('marks');
+  collection.onSnapshot(snapshot => {
+    saved = new Map(snapshot.docs.map(item => [item.id, item.data()]));
+    if (!snapshot.metadata.fromCache && !answered) {
+      answered = true;
+      clearTimeout(slow);
+      trouble = '';
+      send();
+    }
+    changed();
+  }, () => {
+    clearTimeout(slow);
+    collection = null;
+    trouble = 'Page ka khaata band ho gaya. Page dobara kholo; nishaan is phone me surakshit hain.';
+    changed();
+  });
+}
+
+/** Which house each house mark belongs to. Goes by position, so marks stay right when a later map has better outlines. */
+const houseMarks = new Map();
+let ready = false;
+function changed() {
+  const count = marks().size;
+  houseMarks.clear();
+  for (const [id, mark] of marks()) {
+    if (mark.what !== 'house') continue;
+    const house = world.house.find(item => item.id === id) ?? world.house.find(item => inside([mark.x, mark.z], item.points));
+    if (house) houseMarks.set(house, id);
+  }
+  $('count').textContent = count ? `Nishaan (${count})` : 'Mere nishaan';
+  if (ready) $('status').textContent = trouble || (waiting.size ? 'Save ho raha hai…' : answered ? (count ? `${count} nishaan, sab save hain` : 'Mandir, masjid, bus stop: tap karke batao') : 'Nishaan khul rahe hain…');
+  if (state.sheet === 'start' || state.sheet === 'list') showSheet();
+  draw();
+}
+
+// ------------------------------------------------ state
+
+const state = { mode: 'look', sheet: 'start', kind: null, form: null, opened: '', target: null, line: [], moving: false, uploading: 0, view: { x: 90, z: 60, s: 1 } };
+const view = state.view;
+const newId = () => `p_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+function setMode(mode) {
+  keepForm();
+  state.mode = mode;
+  state.form = state.target = null;
+  state.line = [];
+  state.kind = null;
+  state.moving = false;
+  state.sheet = { look: null, place: 'kinds', lane: null, list: 'list' }[mode];
+  showSheet();
+}
+
+function show(sheet) {
+  state.sheet = sheet;
+  showSheet();
+}
+
+// ------------------------------------------------ sheets
+
+const field = name => {
+  const [question, options] = Choices[name];
+  return `<fieldset><legend>${question}</legend><div class="row">${options.map(([value, label, colour]) => `<label class="chip"><input type="radio" name="${name}" value="${value}"${state.form[name] === value ? ' checked' : ''}>${colour ? `<i style="background:${colour}"></i>` : ''}${label}</label>`).join('')}</div></fieldset>`;
+};
+const heading = title => `<header><h2>${esc(title)}</h2><button class="x" data-do="close">Band karo</button></header>`;
+const noteField = hint => `<label class="wide"><b>Aur kuch batana hai?</b><textarea id="note" placeholder="${hint}">${esc(state.form.note)}</textarea></label>`;
+const photoField = () => {
+  const shots = (state.form.photos ?? []).map((id, i) => `<figure><img src="/_blob/${encodeURIComponent(id)}" alt="Photo ${i + 1}"><button data-do="unphoto" data-i="${i}" aria-label="Photo ${i + 1} hatao">✕</button></figure>`).join('');
+  if (!assets) return `${shots ? `<div class="shots">${shots}</div>` : ''}<p class="fine">Photo yahan se nahi jud rahi. Photo mujhe chat me bhej dena.</p>`;
+  return `<div class="shots">${shots}</div><p><label class="pick">${state.uploading ? 'Photo ja rahi hai…' : 'Photo jodo'}<input id="photo" type="file" accept="image/*" multiple></label></p><p class="fine">Apni kheechi hui photo. Kisi ka chehra na aaye to achha.</p>`;
+};
+const actions = existing => `<div class="row"><button class="main" data-do="save">Save karo</button>${existing ? '<button class="bad" data-do="remove">Nishaan hatao</button>' : ''}</div>`;
+
+const Sheets = {
+  start() {
+    const all = [...marks().values()];
+    return `${heading('Kya chhoot gaya hai?')}
+      <p>Ghar aur safed galiyan satellite data se hain. Peeli galiyan andaza hain. Ye jagah abhi pata nahi, aap batao:</p>
+      <div class="kinds">${Asked.map(id => { const n = all.filter(mark => mark.what === 'place' && mark.kind === id).length; return `<button data-kind="${id}" class="${n ? 'done' : ''}">${iconOf(id)}${kindOf(id).label}${n ? `<small>${n} lag gaya</small>` : ''}</button>`; }).join('')}</div>
+      <ul class="list">${world.record.filter(item => item.options).map(item => `<li><button data-ask="${item.id}">${iconOf('sawaal')}<span>${esc(item.name)}<small>${esc(marks().get(`r_${item.id}`)?.real || 'Jawab do')}</small></span></button></li>`).join('')}</ul>
+      <p style="margin:14px 0 0"><strong>Neele nishaan</strong> (panchayat, school, bank) sahi jagah par hain? Un par tap karke batao.</p>
+      <p style="margin:8px 0 0">Kisi <strong>ghar</strong> par tap karke uska rang, manzil aur photo batao. Jo <strong>gali</strong> galat hai us par tap karo.</p>
+      <p class="fine" style="margin:12px 0 0">Ghar: Google Open Buildings (CC BY 4.0), Microsoft (CDLA 2.0). Sadak, railway, nadi: © OpenStreetMap contributors, Overture Maps, TomTom, Microsoft (ODbL), Meta (MIT); PMGSY GeoSadak, Bharat Sarkar. Satellite photo aur talab: modified Copernicus Sentinel data, 14 Dec 2026.</p>`;
+  },
+  kinds: () => `${heading('Kaun si jagah?')}<div class="kinds">${Kinds.filter(kind => kind.id !== 'sawaal').map(kind => `<button data-kind="${kind.id}">${iconOf(kind.id)}${kind.label}</button>`).join('')}</div>`,
+  place: () => `${heading(state.form.name || kindOf(state.form.kind).label)}
+      <label class="wide"><b>Naam</b><input type="text" id="name" maxlength="80" value="${esc(state.form.name)}" placeholder="Jo naam gaon me bolte hain" autocomplete="off"></label>
+      ${noteField('Rang, kitna bada, aas-paas kya hai')}${photoField()}${actions(marks().has(state.target))}<p style="margin:8px 0 0"><button data-do="move" style="padding-left:0">Jagah badlo</button></p>`,
+  house: () => `${heading('Ye ghar')}${field('use')}${field('floors')}${field('colour')}${field('roof')}${noteField('Jaise: kiska ghar, kaisa darwaza, aage chabutra')}${photoField()}
+      <p><label class="chip"><input type="checkbox" id="gone"${state.form.gone ? ' checked' : ''}>Yahan ghar nahi hai</label></p>${actions(marks().has(state.target))}`,
+  lane: () => `${heading('Nayi gali')}${field('surface')}${field('width')}${noteField('Gali ka naam, ya kahan jaati hai')}${actions(marks().has(state.target))}`,
+  laneCheck: () => `${heading(state.form.road || 'Ye gali')}${state.form.road ? '' : `<p>${state.form.seen === 'osm' ? 'Ye sadak OpenStreetMap me hai.' : state.form.seen ? 'Satellite data me yahan gali dikhi hai.' : 'Ye gali gharon ke beech ki jagah dekh kar andaze se bani hai.'}</p>`}
+      <fieldset><legend>Kya yahan sach me ${state.form.road ? 'sadak' : 'gali'} hai?</legend><div class="row">${[['haan', 'Haan, hai'], ['nahi', 'Nahi hai']].map(([value, label]) => `<label class="chip"><input type="radio" name="real" value="${value}"${state.form.real === value ? ' checked' : ''}>${label}</label>`).join('')}</div></fieldset>
+      ${field('surface')}${field('width')}${actions(marks().has(state.target))}`,
+  record() {
+    const { options, about } = world.record.find(item => `r_${item.id}` === state.target) ?? {};
+    const answers = options ? options.map(option => [option, option]) : [['haan', 'Haan, sahi'], ['nahi', 'Nahi, galat']];
+    return `${heading(state.form.name)}<p>${esc(about)}</p>
+      <fieldset><legend>${options ? 'Aapka jawab' : 'Kya ye jagah sahi hai?'}</legend><div class="row">${answers.map(([value, label]) => `<label class="chip"><input type="radio" name="real" value="${esc(value)}"${state.form.real === value ? ' checked' : ''}>${esc(label)}</label>`).join('')}</div></fieldset>
+      ${noteField(options ? 'Jo aapko pata hai' : 'Galat hai to sahi jagah kahan hai?')}${photoField()}${actions(marks().has(state.target))}`;
+  },
+  list() {
+    const all = [...marks()];
+    const rows = all.map(([id, mark]) => `<li><button data-open="${esc(id)}">${mark.what === 'place' || mark.what === 'record' ? iconOf(mark.kind) : mark.what === 'house' ? iconOf('ghar') : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10l4 20H3z"/></svg>'}<span>${esc(titleOf(mark))}<small>${esc(detailOf(mark))}</small></span></button></li>`).join('');
+    return `${heading(all.length ? 'Aapke nishaan' : 'Abhi koi nishaan nahi')}${all.length ? `<ul class="list">${rows}</ul>` : '<p>Neeche “Jagah batao” dabao, jagah chuno, phir naksha par tap karo.</p>'}
+      ${all.length && !answered ? '<p style="margin:14px 0 0"><button class="main" data-do="copy">Sab copy karo</button></p><p class="fine">Copy karke mujhe chat me bhej do.</p><textarea id="copied" readonly hidden></textarea>' : ''}`;
+  },
+};
+const labelOf = (name, value) => Choices[name][1].find(option => option[0] === value)?.[1];
+const titleOf = mark => mark.name || { place: kindOf(mark.kind).label, house: 'Ghar', lane: 'Nayi gali', laneCheck: mark.road || 'Gali', record: 'Record' }[mark.what] || 'Nishaan';
+const detailOf = mark => (mark.what === 'house' && mark.gone ? 'Yahan ghar nahi hai' : [mark.what === 'place' && mark.name ? kindOf(mark.kind).label : '', { nahi: 'Galat hai', haan: 'Sahi hai' }[mark.real] ?? mark.real, mark.floors ? `${mark.floors} manzil` : '', ...['use', 'colour', 'roof', 'surface', 'width'].map(name => (mark[name] ? labelOf(name, mark[name]) : '')), mark.photos?.length ? `${mark.photos.length} photo` : '', mark.note].filter(Boolean).join(', ')) || 'Naksha par dekho';
+
+function showSheet() {
+  const sheet = $('sheet'), content = state.sheet && Sheets[state.sheet]();
+  const top = sheet.dataset.name === state.sheet ? sheet.scrollTop : 0;
+  sheet.hidden = !content;
+  sheet.innerHTML = content || '';
+  sheet.dataset.name = state.sheet ?? '';
+  sheet.scrollTop = top;
+  for (const button of document.querySelectorAll('nav button')) button.setAttribute('aria-pressed', button.dataset.mode === state.mode);
+
+  const tip = $('tip');
+  let text = '';
+  if (state.mode === 'place' && state.kind && !state.form) text = `<span>${kindOf(state.kind).label} kahan hai? Naksha par wahan tap karo.</span>`;
+  if (state.moving) text = '<span>Nayi jagah par tap karo.</span>';
+  if (state.mode === 'lane' && !state.form) text = `<span>${state.line.length ? 'Agle mod par tap karo.' : 'Gali jahan se shuru hoti hai wahan tap karo.'}</span>${state.line.length ? `<button data-do="undo">Wapas</button><button data-do="finish"${state.line.length < 2 ? ' disabled' : ''}>Gali poori</button>` : ''}`;
+  tip.hidden = !text;
+  tip.innerHTML = text;
+  $('jump').hidden = Boolean(text);
+  draw();
+}
+
+function readForm() {
+  if (!state.form) return;
+  for (const name of ['name', 'note']) if ($(name)) state.form[name] = $(name).value.trim();
+  if ($('gone')) state.form.gone = $('gone').checked;
+  for (const input of document.querySelectorAll('#sheet input[type=radio]:checked')) state.form[input.name] = input.value;
+}
+
+function openForm(sheet, id, form) {
+  keepForm();
+  state.target = id;
+  state.form = { photos: [], ...form, ...structuredClone(marks().get(id) ?? {}) };
+  show(sheet);
+  readForm();
+  // A new place or lane is worth keeping as it is, everything else only once something was entered.
+  state.opened = (sheet === 'place' || sheet === 'lane') && !marks().has(id) ? '' : JSON.stringify(state.form);
+}
+
+/** Saves what was entered in the open form before something else takes its place. */
+function keepForm() {
+  readForm();
+  if (state.form && JSON.stringify(state.form) !== state.opened) Actions.save();
+}
+
+function openMark(id) {
+  const mark = marks().get(id);
+  if (!mark) return;
+  state.mode = 'look';
+  openForm(mark.what, id, {});
+  const at = mark.points ? [mark.points[0], mark.points[1]] : [mark.x, mark.z];
+  focus(...at, Math.max(view.s, 2.2));
+}
+
+function openRecord({ id, kind, name, x, z }) {
+  openForm('record', `r_${id}`, { what: 'record', kind, name, x, z });
+  focus(x, z);
+}
+
+async function addPhotos(files) {
+  const form = state.form, id = state.target;
+  state.uploading++;
+  readForm();
+  showSheet();
+  for (const file of files) {
+    try {
+      const photo = await assets.upload(await shrink(file));
+      form.photos = [...(form.photos ?? []), photo.id];
+    } catch (error) {
+      trouble = `Photo nahi gayi: ${error?.message ?? 'file khul nahi payi'}`;
+      changed();
+    }
+  }
+  state.uploading--;
+  if (form.isSaved && form.photos?.length && marks().has(id)) {
+    put(id, { ...marks().get(id), photos: form.photos });
+    if (state.target === id && state.form) state.form.photos = [...form.photos];
+  }
+  if (state.form) {
+    readForm();
+    showSheet();
+  }
+}
+
+/** Smaller file, and without the place and time that phones write into photos. */
+async function shrink(file) {
+  const picture = await createImageBitmap(file), scale = Math.min(1, 1600 / Math.max(picture.width, picture.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(picture.width * scale);
+  canvas.height = Math.round(picture.height * scale);
+  canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+  return new Promise((done, fail) => canvas.toBlob(blob => (blob ? done(blob) : fail(new Error('file khul nahi payi'))), 'image/jpeg', 0.85));
+}
+
+const Actions = {
+  close() {
+    if (state.mode === 'list') state.mode = 'look';
+    state.form = state.target = null;
+    state.line = [];
+    state.moving = false;
+    show(null);
+  },
+  save() {
+    readForm();
+    const { photos, ...rest } = state.form;
+    const mark = Object.fromEntries(Object.entries({ ...rest, photos: photos?.length ? photos : null, at: new Date().toISOString() }).filter(([, value]) => value !== null && value !== undefined && value !== '' && value !== false));
+    put(state.target, mark);
+    state.form.isSaved = true;
+    state.form = state.target = null;
+    state.line = [];
+    state.kind = null;
+    state.mode = 'look';
+    show(null);
+  },
+  remove() {
+    put(state.target, null);
+    Actions.close();
+  },
+  move() {
+    readForm();
+    state.moving = true;
+    state.sheet = null;
+    showSheet();
+  },
+  undo() {
+    state.line.pop();
+    showSheet();
+  },
+  finish() {
+    openForm('lane', newId(), { what: 'lane', points: state.line.flat().map(v => Math.round(v * 10) / 10) });
+  },
+  unphoto(button) {
+    readForm();
+    state.form.photos.splice(Number(button.dataset.i), 1);
+    showSheet();
+  },
+  copy() {
+    const text = JSON.stringify(Object.fromEntries(marks())), box = $('copied');
+    navigator.clipboard?.writeText(text).then(() => { $('status').textContent = 'Copy ho gaya. Chat me paste kar do.'; }, () => {
+      box.hidden = false;
+      box.value = text;
+      box.select();
+    });
+  },
+};
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const { mode, kind, open, go, ask } = button.dataset;
+  if (mode) setMode(mode);
+  if (kind) {
+    Object.assign(state, { mode: 'place', kind, sheet: null, form: null });
+    showSheet();
+  }
+  if (open) openMark(open);
+  if (ask) openRecord(world.record.find(item => item.id === ask));
+  if (go) {
+    const [x, z, metres] = go.split(',').map(Number), free = freeArea();
+    focus(x, z, Math.min(free.width / metres, free.height / (metres * 0.7)));
+  }
+  if (button.id === 'in') zoomAt(freeArea().x, freeArea().y, 1.6);
+  if (button.id === 'out') zoomAt(freeArea().x, freeArea().y, 1 / 1.6);
+  Actions[button.dataset.do]?.(button);
+});
+document.addEventListener('change', event => {
+  if (event.target.id === 'photo' && event.target.files.length) addPhotos([...event.target.files]);
+});
+
+// ------------------------------------------------ drawing
+
+const canvas = $('map'), pen = canvas.getContext('2d');
+let W = 1, H = 1, ratio = 1, colours = {}, isDark = false, soil = null, queued = false;
+const draw = () => {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; paint(); });
+};
+const toScreen = (x, z) => [(x - view.x) * view.s + W / 2, (view.z - z) * view.s + H / 2];
+const toMap = (px, py) => [(px - W / 2) / view.s + view.x, view.z - (py - H / 2) / view.s];
+
+/** The part of the map that no panel covers. */
+function freeArea() {
+  const wide = innerWidth >= 760, sheet = $('sheet');
+  const left = wide ? 390 : 0, top = 64, bottom = wide ? 0 : sheet.hidden ? 68 : sheet.offsetHeight + 68;
+  return { width: W - left, height: Math.max(120, H - top - bottom), x: left + (W - left) / 2, y: top + Math.max(120, H - top - bottom) / 2 };
+}
+
+function focus(x, z, s = view.s) {
+  const free = freeArea();
+  view.s = Math.min(12, Math.max(0.2, s));
+  view.x = x - (free.x - W / 2) / view.s;
+  view.z = z + (free.y - H / 2) / view.s;
+  draw();
+}
+
+function zoomAt(px, py, factor) {
+  const [x, z] = toMap(px, py);
+  view.s = Math.min(12, Math.max(0.2, view.s * factor));
+  view.x = x - (px - W / 2) / view.s;
+  view.z = z + (py - H / 2) / view.s;
+  draw();
+}
+
+function readColours() {
+  const probe = document.createElement('i');
+  document.body.append(probe);
+  for (const name of ['field', 'soil', 'house', 'edge', 'lane', 'guess', 'verge', 'road', 'tar', 'river', 'rail', 'bar', 'paper', 'ink', 'mark', 'on-mark', 'bad', 'good']) {
+    probe.style.color = `var(--${name})`;
+    colours[name] = getComputedStyle(probe).color;
+  }
+  probe.remove();
+  isDark = Number(/\d+/.exec(colours.paper)) < 128;
+  soil = null;
+  draw();
+}
+
+/** Village ground around the houses, drawn once at 2 m per pixel. */
+function drawSoil() {
+  soil = new OffscreenCanvas(1024, 1024);
+  const c = soil.getContext('2d');
+  c.setTransform(0.5, 0, 0, -0.5, 662, 537);
+  c.strokeStyle = c.fillStyle = colours.soil;
+  c.lineJoin = c.lineCap = 'round';
+  c.lineWidth = 20;
+  c.stroke(shapes.houses);
+  c.fill(shapes.houses);
+  for (const path of [...shapes.lanes.values(), ...shapes.guessed.values()]) c.stroke(path);
+}
+
+function paint() {
+  pen.setTransform(1, 0, 0, 1, 0, 0);
+  pen.fillStyle = colours.field;
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  if (!ready) return;
+  if (!soil) drawSoil();
+  const { x, z, s } = view, all = marks();
+  pen.setTransform(ratio * s, 0, 0, ratio * s, ratio * (W / 2 - x * s), ratio * (H / 2 + z * s));
+  // The picture shows 10 m to a dot. Close up it would only be a blur, so it fades.
+  if (satellite.isReady) {
+    pen.globalAlpha = Math.min(1, Math.max(0.35, 1.6 / s)) * (isDark ? 0.6 : 1);
+    pen.drawImage(satellite, -1324, -1074, 2048, 2048);
+    pen.globalAlpha = s < 1.5 ? 0.35 : 0.75;
+  }
+  pen.drawImage(soil, -1324, -1074, 2048, 2048);
+  pen.globalAlpha = 1;
+  pen.setTransform(ratio * s, 0, 0, -ratio * s, ratio * (W / 2 - x * s), ratio * (H / 2 + z * s));
+  pen.lineJoin = pen.lineCap = 'round';
+  const line = (path, colour, width, least = 0) => {
+    pen.strokeStyle = colour;
+    pen.lineWidth = Math.max(width, least / s);
+    pen.stroke(path);
+  };
+  for (const item of world.pond) {
+    pen.fillStyle = colours.river;
+    pen.fill(pathOf(item, true));
+  }
+  for (const item of world.river) line(pathOf(item), colours.river, item.w, 2);
+  for (const [w, path] of [...shapes.guessed, ...shapes.lanes]) line(path, colours.verge, w + 1.2, 2.4);
+  for (const [w, path] of shapes.guessed) line(path, colours.guess, w, 1.4);
+  for (const [w, path] of shapes.lanes) line(path, colours.lane, w, 1.4);
+  for (const item of world.road) line(pathOf(item), item.type === 'trunk' ? colours.ink : colours.edge, item.w + 1.6, 4);
+  for (const item of world.road) line(pathOf(item), item.type === 'trunk' ? colours.tar : colours.road, item.w, 2.6);
+  for (const item of world.rail) {
+    line(pathOf(item), colours.rail, 3.4, 3);
+    pen.setLineDash([10, 10]);
+    line(pathOf(item), colours.paper, 1.6, 1.4);
+    pen.setLineDash([]);
+  }
+
+  pen.fillStyle = colours.house;
+  pen.fill(shapes.houses);
+  if (s > 0.9) line(shapes.houses, colours.edge, 0.25, 0.7);
+  for (const item of world.house) {
+    const mark = all.get(houseMarks.get(item));
+    if (!mark && item.id !== state.target) continue;
+    const path = pathOf(item, true);
+    pen.fillStyle = mark?.gone ? colours.soil : Colours.find(colour => colour[0] === mark?.colour)?.[2] ?? colours.house;
+    pen.fill(path);
+    line(path, mark?.gone ? colours.bad : colours.mark, 0.7, 2.4);
+  }
+
+  for (const [id, mark] of all) {
+    if (mark.what !== 'lane' && mark.what !== 'laneCheck') continue;
+    const path = new Path2D();
+    trace(path, pairs(mark.points));
+    if (mark.real === 'nahi') pen.setLineDash([3, 3]);
+    line(path, mark.real === 'nahi' ? colours.bad : mark.real === 'haan' ? colours.good : colours.mark, 2.2, id === state.target ? 6 : 3.5);
+    pen.setLineDash([]);
+  }
+
+  const chosen = state.sheet === 'laneCheck' && state.form?.points ? pairs(state.form.points) : state.line;
+  if (chosen.length) {
+    const path = new Path2D();
+    trace(path, chosen);
+    line(path, colours.mark, 2.4, 5);
+  }
+
+  pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  for (const point of state.line) dot(toScreen(...point), 6, colours.mark, colours['on-mark']);
+  const named = new Map();
+  for (const item of [...world.road, ...world.rail, ...world.river]) if (item.name) named.set(item.name, [...(named.get(item.name) ?? []), item]);
+  for (const [name, pieces] of named) nameLine(name, pieces);
+  for (const item of world.record) {
+    const answer = all.get(`r_${item.id}`);
+    if (answer?.real !== 'nahi') pin(item, item.kind, answer ? colours.mark : colours.bar, answer ? colours['on-mark'] : '#fff', item.options ? answer?.real ?? '' : item.name);
+  }
+  for (const [id, mark] of all) if (mark.what === 'place') pin(id === state.target && state.form ? state.form : mark, mark.kind, colours.mark, colours['on-mark'], mark.name || kindOf(mark.kind).label);
+  if (state.sheet === 'place' && state.form && !all.has(state.target)) pin(state.form, state.form.kind, colours.mark, colours['on-mark'], '');
+  scaleBar();
+}
+
+function pathOf(item, closed) {
+  if (!item.path) trace(item.path = new Path2D(), item.points, closed);
+  return item.path;
+}
+
+function dot([x, y], radius, fill, edge) {
+  pen.beginPath();
+  pen.arc(x, y, radius, 0, 7);
+  pen.fillStyle = fill;
+  pen.fill();
+  pen.strokeStyle = edge;
+  pen.lineWidth = 2;
+  pen.stroke();
+}
+
+function text(words, x, y, size = 14) {
+  pen.font = `600 ${size}px "Baloo 2", Mukta, sans-serif`;
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  pen.lineJoin = 'round';
+  pen.strokeStyle = colours.paper;
+  pen.lineWidth = 4;
+  pen.strokeText(words, x, y);
+  pen.fillStyle = colours.ink;
+  pen.fillText(words, x, y);
+}
+
+function pin(at, kind, fill, ink, words) {
+  const [x, y] = toScreen(at.x, at.z);
+  if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
+  dot([x, y], 16, fill, '#fff');
+  pen.save();
+  pen.translate(x - 10, y - 10);
+  pen.scale(20 / 24, 20 / 24);
+  pen.fillStyle = ink;
+  pen.fill(kindOf(kind).path, 'evenodd');
+  pen.restore();
+  if (words && view.s > 0.55) text(words, x, y + 28);
+}
+
+/** Writes the name once along the line, near the middle of what can be seen. */
+function nameLine(name, pieces) {
+  const free = freeArea();
+  let best = null;
+  for (const item of pieces) for (let i = 1; i < item.points.length; i++) {
+    const [a, b] = [toScreen(...item.points[i - 1]), toScreen(...item.points[i])], length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let t = 0; t < length; t += 30) {
+      const spot = [a[0] + ((b[0] - a[0]) * t) / length, a[1] + ((b[1] - a[1]) * t) / length];
+      if (Math.abs(spot[0] - free.x) > free.width / 2 - 60 || Math.abs(spot[1] - free.y) > free.height / 2 - 24) continue;
+      const away = Math.hypot(spot[0] - free.x, spot[1] - free.y);
+      if (!best || away < best.away) best = { away, spot, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+    }
+  }
+  if (!best) return;
+  pen.save();
+  pen.translate(...best.spot);
+  pen.rotate(Math.abs(best.angle) > Math.PI / 2 ? best.angle + Math.PI : best.angle);
+  text(name, 0, 0, 15);
+  pen.restore();
+}
+
+function scaleBar() {
+  const metres = [5, 10, 20, 50, 100, 200, 500, 1000].find(m => m * view.s > 60) ?? 1000, length = metres * view.s;
+  const free = freeArea(), x = free.x - free.width / 2 + 14, y = free.y + free.height / 2 - 16;
+  pen.fillStyle = colours.paper;
+  pen.fillRect(x - 2, y - 2, length + 4, 7);
+  pen.fillStyle = colours.ink;
+  pen.fillRect(x, y, length, 3);
+  text(`${metres} m`, x + length / 2, y - 12, 14);
+  text('Uttar ↑', x + length + 38, y - 4, 14);
+}
+
+// ------------------------------------------------ touch
+
+const fingers = new Map();
+let moved = 0;
+canvas.addEventListener('pointerdown', event => {
+  canvas.setPointerCapture(event.pointerId);
+  fingers.set(event.pointerId, [event.offsetX, event.offsetY]);
+  moved = fingers.size > 1 ? 99 : 0;
+});
+canvas.addEventListener('pointermove', event => {
+  const before = fingers.get(event.pointerId);
+  if (!before) return;
+  const now = [event.offsetX, event.offsetY], other = [...fingers].find(([id]) => id !== event.pointerId)?.[1];
+  if (other) {
+    const span = p => Math.max(20, Math.hypot(p[0] - other[0], p[1] - other[1]));
+    zoomAt((now[0] + other[0]) / 2, (now[1] + other[1]) / 2, span(now) / span(before));
+  }
+  const share = other ? 0.5 : 1;
+  moved += Math.hypot(now[0] - before[0], now[1] - before[1]);
+  if (moved > 8) {
+    view.x -= ((now[0] - before[0]) * share) / view.s;
+    view.z += ((now[1] - before[1]) * share) / view.s;
+    draw();
+  }
+  fingers.set(event.pointerId, now);
+});
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, event => {
+  const isTap = type === 'pointerup' && fingers.size === 1 && fingers.has(event.pointerId) && moved <= 8;
+  fingers.delete(event.pointerId);
+  if (isTap) tap(event.offsetX, event.offsetY);
+});
+canvas.addEventListener('wheel', event => {
+  event.preventDefault();
+  zoomAt(event.offsetX, event.offsetY, Math.exp(-event.deltaY * 0.0015));
+}, { passive: false });
+canvas.addEventListener('keydown', event => {
+  const step = 60 / view.s, moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[event.key];
+  if (moves) {
+    view.x += moves[0];
+    view.z += moves[1];
+    draw();
+  } else if (event.key === '+' || event.key === '=') zoomAt(freeArea().x, freeArea().y, 1.4);
+  else if (event.key === '-') zoomAt(freeArea().x, freeArea().y, 1 / 1.4);
+  else if (event.key === 'Enter') tap(freeArea().x, freeArea().y);
+  else return;
+  event.preventDefault();
+});
+
+const near = (p, points) => {
+  let best = { away: Infinity };
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]], along = [b[0] - a[0], b[1] - a[1]], squared = along[0] ** 2 + along[1] ** 2;
+    const t = squared ? Math.max(0, Math.min(1, ((p[0] - a[0]) * along[0] + (p[1] - a[1]) * along[1]) / squared)) : 0;
+    const spot = [a[0] + along[0] * t, a[1] + along[1] * t], away = Math.hypot(spot[0] - p[0], spot[1] - p[1]);
+    if (away < best.away) best = { away, spot };
+  }
+  return best;
+};
+const inside = ([x, z], points) => points.reduce((result, a, i) => {
+  const b = points[(i + 1) % points.length];
+  return a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0] ? !result : result;
+}, false);
+const nearestLane = p => [...world.lane, ...world.road].map(item => ({ item, ...near(p, item.points) })).sort((a, b) => a.away - b.away)[0];
+
+function tap(px, py) {
+  if (!ready) return;
+  const p = toMap(px, py), [x, z] = p.map(v => Math.round(v * 10) / 10);
+  if (state.moving) {
+    Object.assign(state.form, { x, z });
+    state.moving = false;
+    show('place');
+    return;
+  }
+  if (state.mode === 'place' && state.kind && !state.form) {
+    openForm('place', newId(), { what: 'place', kind: state.kind, name: '', x, z });
+    focus(x, z);
+    return;
+  }
+  if (state.mode === 'lane' && !state.form) {
+    const lane = nearestLane(p);
+    state.line.push(lane && lane.away * view.s < 14 ? lane.spot : [x, z]);
+    showSheet();
+    return;
+  }
+
+  const pins = [...[...marks()].filter(([, item]) => item.what === 'place').map(([id, item]) => ({ item, open: () => openMark(id) })), ...world.record.map(item => ({ item, open: () => openRecord(item) }))];
+  const [nearest] = pins.map(({ item, open }) => ({ open, away: Math.hypot(...toScreen(item.x, item.z).map((v, i) => v - [px, py][i])) })).filter(({ away }) => away < 24).sort((a, b) => a.away - b.away);
+  if (nearest) return nearest.open();
+  const drawn = [...marks()].find(([, item]) => item.what === 'lane' && near(p, pairs(item.points)).away * view.s < 12);
+  if (drawn) return openMark(drawn[0]);
+  if (view.s < 1.5) return zoomAt(px, py, 2.4 / view.s);
+  const house = world.house.find(({ box, points }) => p[0] > box[0] && p[0] < box[1] && p[1] > box[2] && p[1] < box[3] && inside(p, points));
+  if (house) {
+    openForm('house', houseMarks.get(house) ?? house.id, { what: 'house', x: Math.round(house.x * 10) / 10, z: Math.round(house.z * 10) / 10 });
+    return focus(house.x, house.z);
+  }
+  const lane = nearestLane(p);
+  if (lane && lane.away < Math.max(lane.item.w / 2, 11 / view.s) && lane.item.type !== 'trunk') {
+    openForm('laneCheck', lane.item.id, { what: 'laneCheck', road: lane.item.name || '', seen: lane.item.seen || lane.item.source, points: lane.item.points.flat() });
+    return draw();
+  }
+  keepForm();
+  Actions.close();
+}
+
+// ------------------------------------------------ start
+
+function fit() {
+  ratio = Math.min(2, devicePixelRatio || 1);
+  W = canvas.clientWidth;
+  H = canvas.clientHeight;
+  canvas.width = Math.round(W * ratio);
+  canvas.height = Math.round(H * ratio);
+  paint();
+}
+const resize = new ResizeObserver(fit);
+const repaint = new MutationObserver(readColours);
+repaint.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColours);
+document.fonts?.ready.then(draw);
+
+async function start(before = {}) {
+  readColours();
+  resize.observe(canvas);
+  try {
+    const answer = await fetch('map.json');
+    if (!answer.ok) throw new Error();
+    readMap(await answer.json());
+  } catch {
+    $('status').textContent = 'Naksha nahi khula. Internet dekh kar page dobara kholo.';
+    return;
+  }
+  ready = true;
+  // The map can be here before the browser has told us the size of the screen.
+  fit();
+  if (before?.view) {
+    const { view: old, ...rest } = before;
+    Object.assign(state, rest);
+    Object.assign(view, old);
+    showSheet();
+  } else {
+    showSheet();
+    focus(90, 60, freeArea().width / 520);
+  }
+  changed();
+  connect();
+}
+window.claude?.hot?.snapshot?.(() => {
+  readForm();
+  const { uploading, ...rest } = state;
+  return rest;
+});
+if (window.claude?.hot?.ready) window.claude.hot.ready(start);
+else start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+{
+  "name": "Panwadi",
+  "origin": {
+    "lat": 23.5041816,
+    "lon": 76.4075088,
+    "source": "OpenStreetMap node 9566345669 (place=village, Panwadi, 465001)"
+  },
+  "zero": 434,
+  "bounds": { "minX": -1324, "maxX": 724, "minZ": -974, "maxZ": 1074 },
+  "settlements": [
+    { "name": "Main village, east of the railway", "minX": -260, "maxX": 450, "minZ": -190, "maxZ": 330 },
+    { "name": "Between the highway and the railway", "minX": -640, "maxX": -180, "minZ": -130, "maxZ": 330 },
+    { "name": "West of the highway", "minX": -1130, "maxX": -500, "minZ": -110, "maxZ": 280 }
+  ],
+  "attribution": "Map: © OpenStreetMap contributors, Overture Maps, TomTom, Microsoft (ODbL), Meta, PMGSY, Reserve Bank of India, Central Ground Water Board, Wikidata. Houses: Microsoft (CDLA), Google Open Buildings, their age: © DLR 2021, heights: Google GEM-15, trees: Meta and WRI, fields: Fields of The World (CC BY 4.0, changed). Contains modified Copernicus Sentinel data 2016-2026.",
+  "alignment": { "highway": [3, 1], "road": [2.8, -1.7], "railway": [8.3, -5.2], "ruralRoad": [3, -0.8] },
+  "roadNames": {
+    "1039813789": "Ladawad road",
+    "1039821320": "Jaloda Ramnagar road",
+    "665035905": "Moman Barodiya - Sarangpur road"
+  },
+  "ruralRoads": [
+    { "roadId": "3908/VR12", "name": "Konta road", "width": 4.2 },
+    { "roadId": "3908/VR54", "name": "Bagoda road", "width": 3.5 }
+  ],
+  "underpasses": [
+    { "lat": 23.5041347, "lon": 76.4045207, "note": "The height data (GEM-15) shows a gap in the railway bank here, and a road that lies about 3 m lower than the rails. What the underpass looks like is invented." }
+  ],
+  "landmarks": [
+    {
+      "id": "bus_stop", "label": "Panwadi Bus Stop", "lat": 23.5056218, "lon": 76.4029542, "headingDegrees": 319, "accuracy": 60, "verified": false,
+      "note": "Free spot beside NH52 where the main village road meets it. A bank kiosk with the address 'Main Road, Bus Stand, Panwadi' is 43 m away (Reserve Bank of India, list of bank outlets, 2023)."
+    },
+    {
+      "id": "panchayat", "label": "Gram Panchayat", "lat": 23.5046518, "lon": 76.4031693, "accuracy": 15, "verified": false,
+      "note": "PMGSY GeoSadak, facility 98492 (2022)."
+    },
+    {
+      "id": "school", "label": "Higher Secondary School", "lat": 23.5050629, "lon": 76.4034036, "accuracy": 60, "verified": false,
+      "note": "PMGSY GeoSadak, facility 98484 (2022). The point is on the road; which building it is, is not known."
+    },
+    {
+      "id": "haat", "label": "Haat Bazar", "lat": 23.5041091, "lon": 76.4023033, "accuracy": 60, "verified": false,
+      "note": "PMGSY GeoSadak, facility 98498 (2022): weekly market."
+    },
+    {
+      "id": "bank", "label": "State Bank of India", "lat": 23.5049, "lon": 76.4048, "accuracy": 50, "verified": false,
+      "note": "Wikidata Q65989563 (CC0)."
+    },
+    {
+      "id": "ramlal_chowk", "label": "Ramlal Chowk", "lat": 23.504842, "lon": 76.403479, "accuracy": 40, "verified": false,
+      "note": "Address of two bank kiosks (Reserve Bank of India, 2023)."
+    },
+    {
+      "id": "well", "label": "Well", "lat": 23.50444, "lon": 76.40389, "accuracy": 25, "verified": false,
+      "note": "Observation well of the Central Ground Water Board, 19 m deep."
+    },
+    {
+      "id": "fuel_station", "label": "Petrol pump", "lat": 23.5125838, "lon": 76.410521, "accuracy": 50, "verified": false,
+      "note": "PMGSY GeoSadak, facility 81420 (2022). Belongs to Jaloda."
+    },
+    {
+      "id": "kismat_restaurant", "label": "Kismat Restaurant", "lat": 23.5120078, "lon": 76.4111063, "accuracy": 60, "verified": false,
+      "note": "Overture Maps places, December 2026 (data from Meta)."
+    }
+  ]
+}
