@@ -96,9 +96,12 @@ class Route {
     return this.limits[clamp(Math.round(at), 0, this.length)] > HighwayLimit;
   }
 
-  /** How far one can move over to the left there. */
-  roomAt(at) {
-    return this.room[clamp(Math.floor(at / RoomEvery), 0, this.room.length - 1)];
+  /** How far one can move over to the left everywhere between two places. A look at the ends alone would miss a tree in between. */
+  roomBetween(from, to) {
+    const cell = at => clamp(Math.floor(at / RoomEvery), 0, this.room.length - 1);
+    let least = Infinity;
+    for (let i = cell(from); i <= cell(to); i++) least = Math.min(least, this.room[i]);
+    return least;
   }
 
   valueAt(list, at) {
@@ -150,7 +153,8 @@ class Route {
     const { x: px, z: pz, dx, dz } = this.place(nearest, 0, spot), ahead = (x - px) * dx + (z - pz) * dz;
     out.at = nearest + ahead;
     out.side = (x - px) * dz - (z - pz) * dx;
-    return !(nearest === first && ahead < -0.7) && !(nearest === last && ahead > 0.7);
+    // Beyond both ends of the line it goes straight on.
+    return out.at > from - 1 && out.at < to + 1;
   }
 }
 
@@ -420,7 +424,9 @@ export class Traffic {
     // Nobody turns off across the lane beside it.
     if (vehicle.aim < -1) stopAt(route.exit);
     const ahead = this.lookAhead(vehicle, look);
-    if (ahead.gap < gap) [gap, slowest] = [ahead.gap, ahead.speed];
+    // What counts is not what comes first, but what asks for more braking: a place to stop can matter more than a vehicle before it that drives on.
+    const room = slow => StandingGap + Math.max(0, speed * TimeGap + (speed * (speed - slow)) / (2 * Math.sqrt(driver.pull * Braking)));
+    if (room(ahead.speed) / Math.max(0.05, ahead.gap) > room(slowest) / Math.max(0.05, gap)) [gap, slowest] = [ahead.gap, ahead.speed];
     if (ahead.isTight) wanted = Math.min(wanted, Creeping);
     if (ahead.isPersonNear) wanted = Math.min(wanted, route.isHighway(vehicle.at) ? 10 : 3.6);
     vehicle.byPerson = ahead.byPerson && ahead.gap < 4;
@@ -431,7 +437,7 @@ export class Traffic {
     }
 
     // The Intelligent Driver Model (Treiber, Hennecke and Helbing).
-    const closing = speed - slowest, distance = StandingGap + Math.max(0, speed * TimeGap + (speed * closing) / (2 * Math.sqrt(driver.pull * Braking)));
+    const closing = speed - slowest, distance = room(slowest);
     let push = driver.pull * (1 - (speed / Math.max(0.3, wanted)) ** 4);
     if (gap < Infinity) push = Math.min(push, driver.pull * (1 - (distance / Math.max(0.05, gap)) ** 2));
     if (speed > wanted) push = Math.max(push, -2.5);
@@ -505,7 +511,7 @@ export class Traffic {
 
   /** Moves over for those who come towards it, and overtakes on the highway. */
   passOthers(vehicle, look) {
-    const { route, at, front, speed } = vehicle, room = Math.min(route.roomAt(front + speed * 0.7), route.roomAt(front), route.roomAt(at), route.roomAt(vehicle.rear));
+    const { route, at, front, speed } = vehicle, room = route.roomBetween(vehicle.rear, front + speed * 0.7);
     if (route.halt > 0 && !vehicle.halted && route.halt - front < 45 && vehicle.aim > -1) {
       vehicle.aim = Math.max(0, room);
       return;

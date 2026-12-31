@@ -27,4 +27,4 @@ if (finished !== 'ok') {
 
 fs.mkdirSync(audio, { recursive: true });
 for (const name of fs.readdirSync(audio)) if (name.endsWith('.wav')) fs.rmSync(path.join(audio, name));
-for (const name of fs.readdirSync(output)) if (name.endsWith('.wav')) fs.renameSync(path.join(output, name), path.join(audio, name));
+for (const name of fs.readdirSync(output)) if (name.endsWith('.wav')) fs.copyFileSync(path.join(output, name), path.join(audio, name));

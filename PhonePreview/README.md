@@ -8,7 +8,7 @@ A small Android app that shows what the game contains so far: the village map, t
 
 The phone needs Android 8.0 or newer.
 
-1. Copy `Panwadi-Preview-0.7.apk` to the phone's **Download** folder with a USB cable. Gmail does not work, because it blocks APK files.
+1. Copy `Panwadi-Preview-0.7.1.apk` to the phone's **Download** folder with a USB cable. Gmail does not work, because it blocks APK files.
 2. Open the file in the phone's file manager. Allow installing from this source when Android asks.
 3. If Play Protect offers **Scan app**, tap it, wait, then install. It asks because it has never seen this app.
 
@@ -20,6 +20,13 @@ A newer version installs over an older one and keeps the settings.
 | "App not installed as package conflicts with an existing package" | The installed preview was signed with another key. Uninstall it first. |
 | A Samsung phone refuses without offering to allow the source | Turn off **Settings > Security and privacy > Auto Blocker**, install, turn it on again. |
 | "This phone could not start WebGL 2" | Update **Android System WebView** and **Chrome** in the Play Store. |
+
+## New in 0.7.1
+
+- The picture no longer jumps at the start point when a vehicle passes, and trucks and buses no longer drive through the camera.
+- The bus stops gently.
+- Trolleys keep more distance from the houses in narrow bends.
+- Small repairs of the sounds, the menu and the village map.
 
 ## New in 0.7
 
@@ -38,7 +45,7 @@ A newer version installs over an older one and keeps the settings.
 
 ## What it shows
 
-- 2 × 2 km around Panwadi with NH 52, the village roads, the railway, the river, the pond, 1,473 houses, 3,840 trees and 611 fields in their real places
+- 2 × 2 km around Panwadi with NH 52, the village roads, the railway, the river, the pond, 1,473 houses, 3,839 trees and 611 fields in their real places
 - The real heights of the land: the old village stands on a mound with a steep edge, the river lies deep in its bed, and one road runs under the railway
 - Houses that look like those of the region: bare brick, cement, painted plaster and mud, flat roofs, metal sheets and clay tiles, platforms beside the door, unfinished upper floors, power poles and wires
 - Seven large sheds with the blue metal roofs that satellite pictures show in these places
@@ -106,7 +113,7 @@ All tests but the first need the finished `page` stage. They use headless Chrome
 | `node tests/birds.mjs <work folder> 40` | Watches the birds for 40 minutes of the game | 1 min |
 | `node tests/sounds.mjs <work folder>` | Measures what he hears at several places and hours. It stays silent | 1.5 min |
 
-Version 0.7 passed all of them. Its Android part passed 15 tests each on simulated Android 8, 11, 14 and 16. **It has not run on a real phone or an emulator yet, and nobody has listened to the sounds:** only their loudness was measured.
+Version 0.7.1 passed all of them. Its Android part passed 15 tests each on simulated Android 8, 11, 14 and 16. **It has not run on a real phone or an emulator yet, and nobody has listened to the sounds:** only their loudness was measured.
 
 ## Known limits
 

@@ -6,6 +6,8 @@ import { distance, lengthOf, nearestOnSegment, subdivide } from './geometry.mjs'
 
 const Joined = 2.7; // metres between the end of a road and the road it meets
 const TightestBend = 6.5, RoomBeside = 1.3; // metres, for the middle of a vehicle
+/** In a bend the corners of long vehicles swing out, those of a trolley by about this much divided by the radius. Metres. */
+const swing = radius => Math.min(0.5, 3 / radius);
 const SharpestTurn = (150 * Math.PI) / 180;
 // Metres between the middles of two vehicles that pass each other: with room to move over, and at the very least.
 const NeededToPass = 2.55, Narrowest = 1.7;
@@ -134,13 +136,13 @@ function relaxed(points, obstacles) {
 
     for (let i = 1; i < last; i++) {
       if (free[i] > 0) continue;
-      const { at, away } = obstacles.nearestWall(line[i]);
-      free[i] = away - RoomBeside;
-      if (away >= RoomBeside) continue;
-      const far = distance(at, line[i]) || 0.01, push = Math.min(0.2, (RoomBeside - away) * 0.5) * (away < 0 ? -1 : 1);
+      const { at, away } = obstacles.nearestWall(line[i]), wanted = RoomBeside + (i < arm || i > last - arm ? 0 : swing(radiusOf(line[i - arm], line[i], line[i + arm])));
+      free[i] = away - wanted;
+      if (away >= wanted) continue;
+      const far = distance(at, line[i]) || 0.01, push = Math.min(0.2, (wanted - away) * 0.5) * (away < 0 ? -1 : 1);
       const step = [0, 1].map(axis => ((line[i][axis] - at[axis]) / far) * push);
       for (let k = i - 3; k <= i + 3; k++) move(k, ...step.map(v => v * (1 - Math.abs(k - i) / 4)));
-      if (away < RoomBeside - 0.05) isFine = false;
+      if (away < wanted - 0.05) isFine = false;
     }
 
     if (isFine) break;
@@ -156,13 +158,16 @@ function radiusOf(a, b, c) {
 
 /** How far a vehicle can move over to the left, to let another one pass: one number for each RoomEvery metres of a line. */
 export function roomToTheLeft(points, obstacles) {
-  const rooms = [];
-  let travelled = 0;
+  const rooms = [], fine = subdivide(points, 1.5), arm = 3;
+  // How far the corners of a vehicle swing out at each of the points in between.
+  const swings = fine.map((p, i) => (i < arm || i >= fine.length - arm ? 0 : swing(radiusOf(fine[i - arm], p, fine[i + arm]))));
+  let travelled = 0, nearest = 0;
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1], points[i]], length = distance(a, b) || 1, ahead = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
     for (let s = Math.ceil(travelled) - travelled; s < length; s++) {
       const p = [a[0] + ahead[0] * s, a[1] + ahead[1] * s], cell = Math.floor((travelled + s + 0.01) / RoomEvery);
-      if (rooms[cell] !== 0) rooms[cell] = Math.min(rooms[cell] ?? 1, [0.6, 0.45, 0.3, 0.15].find(far => obstacles.nearestWall([p[0] - ahead[1] * far, p[1] + ahead[0] * far]).away >= RoomBeside) ?? 0);
+      while (nearest + 1 < fine.length && distance(fine[nearest + 1], p) <= distance(fine[nearest], p)) nearest++;
+      if (rooms[cell] !== 0) rooms[cell] = Math.min(rooms[cell] ?? 1, [0.6, 0.45, 0.3, 0.15].find(far => obstacles.nearestWall([p[0] - ahead[1] * far, p[1] + ahead[0] * far]).away >= RoomBeside + swings[nearest]) ?? 0);
     }
     travelled += length;
   }

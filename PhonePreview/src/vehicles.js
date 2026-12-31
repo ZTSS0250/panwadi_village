@@ -172,7 +172,7 @@ export class Vehicles {
     this.people = people;
     this.fleets = Object.fromEntries(models.map(({ map, ...model }) => [model.kind, new Fleet(scene, model, map)]));
     const shapes = {};
-    for (const { kind, as, share, shape } of models) (shapes[as] ||= []).push({ model: kind, share, shape });
+    for (const { kind, as, share, shape, size } of models) (shapes[as] ||= []).push({ model: kind, share, shape: { ...shape, height: size[1] } });
     this.traffic = new Traffic(plan, shapes, solids);
     this.parked = plan.parked.map((vehicle, i) => this.park(vehicle, i, shapes));
     this.shadows = new BlobShadows(scene, 60);
@@ -185,16 +185,20 @@ export class Vehicles {
     const height = (along, side) => this.solids.surfaceHeight(x + sin * along + cos * side, z + cos * along - sin * side), [front, back, left, right] = [height(length / 2, 0), height(-length / 2, 0), height(0, half), height(0, -half)];
     const corners = [[shape.front, half], [shape.front, -half], [-shape.back, -half], [-shape.back, half]].flatMap(([along, side]) => [x + sin * (along - shape.middle) + cos * side, z + cos * (along - shape.middle) - sin * side]);
     const y = (front + back + left + right) / 4;
-    this.solids.addBlock(y - 0.5, y + 1.7, corners);
+    this.solids.addBlock(y - 0.5, y + Math.max(1.7, shape.height), corners);
     // Two-wheelers lean on their stands.
     const lean = shape.width < 1 ? -0.16 : 0;
     return { model, x, y, z, heading: angle, pitch: Math.atan2(front - back, length), roll: Math.atan2(left - right, 2 * half) + lean, lean: 0, colour: i * 7 + 3, shape, show: kind === 'trolley' ? (i % 2 ? 'leg load' : 'leg') : '', isParked: true };
   }
 
-  update(seconds, camera, player, { look }, { rain }) {
-    const night = look.lamps;
-    this.traffic.update(seconds, player, night);
+  /** Lets the vehicles drive. Comes before the player and the camera, so that both know where the vehicles are in the next picture. */
+  move(seconds, player, { look }) {
+    this.traffic.update(seconds, player, look.lamps);
     this.solids.movers = this.traffic.vehicles;
+  }
+
+  update(camera, { look }, { rain }) {
+    const night = look.lamps;
     for (const fleet of Object.values(this.fleets)) fleet.begin();
     this.shadows.begin();
     this.lights.begin(Math.max(night > LampsFrom ? 1 : 0, rain > 0.5 ? 0.5 : 0), night);

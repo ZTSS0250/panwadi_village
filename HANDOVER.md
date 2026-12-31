@@ -1,6 +1,6 @@
 # Handover note, 31 December 2026, evening
 
-The app 0.7 is finished. The Unity side of 0.7 is not. This note says where things stand and how to go on.
+The app is finished up to 0.7.1. The Unity side of 0.7 is being written: until this note says otherwise, its new code is neither complete nor checked. This note says where things stand and how to go on.
 
 ## Where things stand
 
@@ -8,8 +8,9 @@ The app 0.7 is finished. The Unity side of 0.7 is not. This note says where thin
 |---|---|---|
 | 0.1 to 0.5 | The village from open map data, the businessman, camera and controls, houses in the style of the region, heights of the land | Finished |
 | 0.6 | Day and night, clouds, rain and thunder, street lamps, birds | Finished, kept under the Git tag `v0.6` |
-| **0.7** | Temples, tractor, cars, buses, trucks, motorcycles, sounds | **App finished: [Panwadi-Preview-0.7.apk](PhonePreview/Panwadi-Preview-0.7.apk).** The Unity project has the files, but no code that uses them |
-| 0.8 | Villagers, hand pump, cricket, school, cows, oxen, dogs, "Ram Ram" | Not started. Some material is in [For-0.8](For-0.8/CREDITS.md) |
+| **0.7** | Temples, tractor, cars, buses, trucks, motorcycles, sounds | **App finished: [Panwadi-Preview-0.7.1.apk](PhonePreview/Panwadi-Preview-0.7.1.apk).** The code for the Unity project is being written |
+| 0.8, first app | He drives a car or a motorcycle, rides in an auto-rickshaw, and the police come when he steals a vehicle | Not started |
+| 0.8, second app | Villagers, hand pump, cricket, school, cows, oxen, dogs, "Ram Ram" | Not started. Some material is in [For-0.8](For-0.8/CREDITS.md) |
 | Later | Shops, then the flight, the airport and the car journey | Not started |
 
 The project has two parts that show the same village:
@@ -36,6 +37,15 @@ The Unity side of 0.7 needs:
 | Drivers, riders and passengers | They were checked in pictures taken on the PC |
 | Sounds | 40 short sounds cut from 18 recordings, and engines made by the program. Their loudness was measured, but **nobody has listened to them** |
 
+## What 0.7.1 repairs
+
+- At the start point the camera stood in the lane and jumped with every passing vehicle. The bus stop now stands 1.8 m further from the road.
+- Trucks and buses drove through the camera, because every vehicle counted as 1.7 m high.
+- The bus braked much too hard at its stop.
+- Trolleys brushed the walls of some houses in narrow bends. The driving lines keep more distance there. Two houses that stood only 2.0 m apart on the main village road now leave 2.9 m.
+- After some minutes with the sound switched off, all birds called at once when it came back.
+- Seven small faults: among them the time of day after a restart, sounds behind the error page, and the symbol of a temple hidden under names on the village map.
+
 ## Known faults
 
 All of them are in the Unity project.
@@ -58,10 +68,22 @@ All of them are in the Unity project.
 ## Not in this repository
 
 - **The signing key**, `PhonePreview/signing` with `preview.p12` and `password.txt`. It exists only on the owner's PC. Keep a private copy: without it a new version cannot be installed over the old one. Never upload it.
-- The older apps 0.1 to 0.6, which are in `PhonePreview/older` on the same PC.
+- The older apps 0.1 to 0.7, which are in `PhonePreview/older` on the same PC.
 - Two recordings of playing children, because nobody has checked what they say.
 
 ## Plan for 0.8
+
+The owner asked for all of this. It comes in two apps, so that the first can be tried early.
+
+**First app: driving, auto-rickshaw, police**
+
+- One car and one motorcycle belong to him. He walks up to a parked vehicle, taps a button and drives: the joystick steers, two buttons are for speed and brake.
+- He stops an auto-rickshaw at the roadside, rides along and gets off where he likes.
+- Taking a vehicle that belongs to somebody else is theft. The owner shouts, and after a while a police jeep comes after him. If he brings the vehicle back in time, he gets off with a warning. If he is caught, he pays a fine and loses some hours, and the vehicle goes back to its owner.
+- No weapons and no fighting. That was the first rule of this game.
+- No police station on the map: nobody has told us whether Panwadi has one, or where.
+
+**Second app: the people and animals of the village**
 
 - Villagers walk, sit and talk in groups. When he comes near, they turn to him, fold their hands and say "Ram Ram", as a voice and as text.
 - Women fetch water at the hand pump, children play cricket, others walk to school.

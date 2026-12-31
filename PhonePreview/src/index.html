@@ -134,7 +134,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: calc(
     <button id="show-sources" style="--width: 400; --height: 110; --size: 34">Sources and licences</button>
     <button id="quit" style="--width: 196; --height: 110; --size: 34">Quit</button>
   </div>
-  <div class="at small-print" style="--y: -305; --size: 30"><div class="soft">Phone preview, not the final game. <span id="guessed">Guessed or worked out: many lanes and which of them are paved, exact bus stop, number of floors, looks, roofs and doors of houses, temples and where they stand, traffic, power poles and lamps, platforms around trees, kinds of trees</span></div><div class="faint attribution"></div></div>
+  <div class="at small-print" style="--y: -305; --size: 26"><div class="soft">Phone preview, not the final game. <span id="guessed">Guessed or worked out: many lanes and which of them are paved, exact bus stop, number of floors, looks, roofs and doors of houses, temples and where they stand, traffic, power poles and lamps, platforms around trees, kinds of trees</span></div><div class="faint attribution"></div></div>
 </div>
 
 <div id="problem" class="panel" hidden><h1>The preview stopped</h1><p id="problem-text"></p><p>Please take a screenshot of this page and send it.</p><pre id="problem-details"></pre></div>
@@ -145,9 +145,11 @@ window.showProblem = function (text, details) {
   var panel = document.getElementById('problem');
   if (!panel.hidden) return;
   panel.hidden = false;
-  if (window.PanwadiApp) window.PanwadiApp.setPlaying(false);
   document.getElementById('problem-text').textContent = text;
   document.getElementById('problem-details').textContent = (details || '') + '\n' + navigator.userAgent;
+  // Otherwise the game would go on behind this page, and so would its sounds.
+  if (window.pauseGame) window.pauseGame();
+  else if (window.PanwadiApp) window.PanwadiApp.setPlaying(false);
 };
 window.addEventListener('error', function (event) {
   window.showProblem(event.message || 'A file of the preview could not be loaded.', event.error && event.error.stack);

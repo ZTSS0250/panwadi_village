@@ -68,7 +68,8 @@ class Game {
    * lights that only burn at night, the rain, and all surfaces once with and once without shadows.
    */
   prepareEverything() {
-    const { daylight, weather, sun } = this.world, { hour } = daylight, { rain } = weather;
+    const { daylight, weather, sun, vehicles } = this.world, { hour } = daylight, { rain } = weather;
+    vehicles.move(0, this.player.position, daylight);
     daylight.hour = 20;
     weather.rain = 1;
     for (let i = 0; i < 2; i++) {
@@ -221,6 +222,7 @@ class Game {
     const seconds = this.lastFrame ? Math.min(elapsed / 1000, LongestStep) : 1 / 60;
     this.lastFrame = time;
 
+    this.world.vehicles.move(seconds, this.player.position, this.world.daylight);
     this.player.update(this.input.move, this.input.run, this.input.takeJump(), this.follow.yaw, seconds);
     this.follow.update(this.input.takeLook(), seconds);
     this.fadeTitle(seconds);
@@ -266,7 +268,7 @@ class Game {
   carryOn() {
     const last = JSON.parse(localStorage.getItem(PositionKey));
     this.goTo(last || arrivalPoint(this.world.place));
-    if (last && last.hour) this.world.daylight.hour = last.hour;
+    if (last && last.hour && !this.world.daylight.isHeld) this.world.daylight.hour = last.hour;
     this.show('exploring');
     this.draw(0);
     this.pause();

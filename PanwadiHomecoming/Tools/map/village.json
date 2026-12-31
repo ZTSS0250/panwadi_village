@@ -65,9 +65,12 @@
     { "kind": "motorcycle", "near": [60, 60], "reach": 200, "count": 7 },
     { "kind": "motorcycle", "near": [-780, 110], "reach": 220, "count": 5 }
   ],
+  "narrowGaps": [
+    { "near": [123.1, 31.8], "width": 2.9, "note": "On the main village road, between two houses that stand 2.0 m apart in the data. A trolley is 2.1 m wide." }
+  ],
   "landmarks": [
     {
-      "id": "bus_stop", "label": "Panwadi Bus Stop", "lat": 23.5056218, "lon": 76.4029542, "headingDegrees": 319, "accuracy": 60, "verified": false,
+      "id": "bus_stop", "label": "Panwadi Bus Stop", "lat": 23.5056095, "lon": 76.4029658, "headingDegrees": 319, "accuracy": 60, "verified": false,
       "note": "Free spot beside NH52 where the main village road meets it. A bank kiosk with the address 'Main Road, Bus Stand, Panwadi' is 43 m away (Reserve Bank of India, list of bank outlets, 2023)."
     },
     {

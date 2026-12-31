@@ -180,15 +180,16 @@ export class Sounds {
 
   /** Whether anything can be heard at the moment. */
   get isHeard() {
-    return Boolean(this.recordings && this.context && this.isOn && this.isPlaying);
+    return Boolean(this.recordings && this.context && this.context.state === 'running' && this.isOn && this.isPlaying);
   }
 
   // ---------------------------------------------------------------- what is heard
 
   /** @param yaw the way the camera looks */
   update(seconds, { x, z }, yaw) {
-    this.passed += seconds;
-    if (this.passed < ThinkEvery || !this.isHeard) return;
+    // Time without sound does not count, or every bird would call at once when it comes back.
+    this.passed = this.isHeard ? this.passed + seconds : 0;
+    if (this.passed < ThinkEvery) return;
     const { plan, world: { weather, daylight }, passed } = this, night = daylight.darkness, { rain } = weather;
     this.passed = 0;
     Object.assign(this.ear, { x, z, yaw });

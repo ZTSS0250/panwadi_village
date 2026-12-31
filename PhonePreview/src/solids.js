@@ -110,8 +110,9 @@ class Mover {
     return this.part.y - 0.5;
   }
 
+  /** As high as the vehicle, or trucks would drive through the camera. */
   get top() {
-    return this.part.y + 1.7;
+    return this.part.y + Math.max(1.7, this.part.shape.height || 0);
   }
 }
 

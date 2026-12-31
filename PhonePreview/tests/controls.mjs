@@ -5,7 +5,7 @@ import { openPhone, wait } from './phone.mjs';
 const [work, only] = process.argv.slice(2);
 const parts = { walking, menus, map, trouble };
 // 3.5 m in front of the bus stop.
-const Start = { x: -467.5, z: -162.14 };
+const Start = { x: -466.31, z: -160.78 };
 // Here a road passes under the railway.
 const Underpass = { x: -305.2, z: 5.2 };
 let failed = 0;
@@ -227,7 +227,7 @@ async function menus() {
     });
     return [...new Set(found)].join('; ');
   })()`);
-  const Screens = [[960, 393], [873, 393], [700, 393], [629, 393], [524, 393], [393, 560]];
+  const Screens = [[960, 393], [873, 393], [700, 393], [629, 393], [524, 393], [436, 393], [393, 560]];
   const troubled = async panel => { const found = []; for (const [width, height] of Screens) { await phone.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1.5, mobile: true }); await wait(250); const list = await crossing(panel); if (list) found.push(`${width} x ${height}: ${list}`); } return found.join(' | '); };
   await phone.evaluate('setInsets(0, 0, 0, 0)');
   const inPause = await troubled('#paused');

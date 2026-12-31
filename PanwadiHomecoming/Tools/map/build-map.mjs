@@ -93,6 +93,17 @@ for (const { geometry, properties } of read('source/houses.geojson').features) {
   else houses.push({ ring, centre, floors: properties.floors ?? 0, oldLook: properties.oldLook ?? 0, roof: properties.roof, door: null });
 }
 
+// Two houses that the data puts so close to each other that no tractor could pass on the road between them. The outlines are only right to about a metre.
+for (const { near, width } of village.narrowGaps ?? []) {
+  const [first, second] = houses.map(house => ({ house, at: nearestOnLine(near, [...house.ring, house.ring[0]]) })).sort((a, b) => distance(a.at, near) - distance(b.at, near)), gap = distance(first.at, second.at);
+  if (gap > width) throw new Error(`The gap near ${near} is already ${gap.toFixed(1)} m wide. Remove it from "narrowGaps" in village.json.`);
+  for (const [{ house, at }, other] of [[first, second], [second, first]]) {
+    const back = [0, 1].map(axis => ((at[axis] - other.at[axis]) / gap) * (width - gap) / 2);
+    house.ring = house.ring.map(p => p.map((v, axis) => v + back[axis] * Math.max(0, 1 - distance(p, at) / 8)));
+  }
+  console.log(`Gap between two houses near ${near}: ${gap.toFixed(2)} m, made ${width} m wide.`);
+}
+
 // ---------------------------------------------------------------- village roads of the rural road survey
 
 const survey = read('source/rural_roads.geojson').features;
@@ -334,7 +345,8 @@ const parked = parkVehicles({
     spots: [...doorways.map(({ inFront }) => ({ at: inFront, reach: 1.1 })), ...treePlatforms.map(({ at, radius }) => ({ at, reach: radius + 0.4 })), { at: [busStop.x, busStop.z], reach: 4.5 }, ...[...levelCrossings, ...underpasses].map(({ at }) => ({ at, reach: 14 }))]
   })
 });
-const yards = new Surroundings({ houses: [...rings, ...templeRings], roads: [...postsAndRoads, ...drivenWays, ...parked.map(({ at }) => post(at, 2.4)), ...trees.placed.map(({ at, crownRadius }) => post(at, 2 * trunkRadius(crownRadius)))] });
+// Vehicles move over by up to 0.6 m to let others pass.
+const yards = new Surroundings({ houses: [...rings, ...templeRings], roads: [...postsAndRoads, ...routes.map(({ points }) => ({ points, width: 3.4 })), ...parked.map(({ at }) => post(at, 2.4)), ...trees.placed.map(({ at, crownRadius }) => post(at, 2 * trunkRadius(crownRadius)))] });
 const pavedShare = roads.filter(road => road.paved).reduce((sum, road) => sum + lengthOf(road.points), 0) / roads.filter(road => road.type === 'lane').reduce((sum, road) => sum + lengthOf(road.points), 0);
 console.log(`Invented: ${poles.length} power poles with ${wires.length} spans of wire, ${treePlatforms.length} platforms around trees, ${Math.round(pavedShare * 100)} % of the lanes paved.`);
 

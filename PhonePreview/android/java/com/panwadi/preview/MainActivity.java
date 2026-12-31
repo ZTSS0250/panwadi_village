@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -54,6 +55,8 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedState) {
         super.onCreate(savedState);
+        // Before Android 9 the volume keys would change how loud the phone rings, as long as the game is silent.
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
         root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.dark));
         root.setOnApplyWindowInsetsListener((view, insets) -> {

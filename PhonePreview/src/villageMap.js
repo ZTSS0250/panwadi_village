@@ -246,13 +246,13 @@ export class VillageMap {
       this.pen.strokeStyle = '#fff';
       this.pen.stroke();
     }
-    for (const { x, north } of this.place.temples) this.drawTemple(this.toPage({ x, z: -north }));
 
     // The most important places come first. Names that would cover another one wait until the player zooms in.
     for (const { label, x, north, verified, accuracy } of this.place.landmarks) {
       const at = this.toPage({ x, z: -north });
       this.write(verified || !accuracy ? label : `${label} (±${accuracy} m)`, { x: at.x, y: at.y - 14 }, 'bold 13px', taken);
     }
+    for (const { x, north } of this.place.temples) this.drawTemple(this.toPage({ x, z: -north }));
     for (const { x, north, verified } of this.place.temples) {
       const at = this.toPage({ x, z: -north });
       this.write(verified ? 'Temple' : 'Temple (place guessed)', { x: at.x, y: at.y + 16 }, 'bold 13px', taken);

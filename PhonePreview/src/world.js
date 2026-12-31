@@ -199,7 +199,7 @@ export class World {
     this.lamps.update(this.daylight, this.scene.fog);
     this.birds.update(seconds, { x: player.x, y: player.y, z: player.z, heading }, this.daylight, this.weather);
     this.people.begin();
-    this.vehicles.update(seconds, camera, player, this.daylight, this.weather);
+    this.vehicles.update(camera, this.daylight, this.weather);
     this.people.finish();
     this.trees.update(camera.position);
     for (const { mesh, near } of this.ground) {
