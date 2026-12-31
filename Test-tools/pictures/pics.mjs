@@ -1,0 +1,9 @@
+// Contact sheet of any pictures: node pics.mjs <folder> <out.jpg> <columns> <cell width> <cell height> file file ...
+import path from 'node:path';
+import { openChrome, serve } from '../../PhonePreview/tools/chrome.mjs';
+const [folder, out, columns, w, h, ...names] = process.argv.slice(2), W = +w, H = +h, C = +columns, work = process.env.WORK0;
+const server = await serve({ '/': folder }), chrome = await openChrome(`${work}/chrome-pics-${process.pid}`, () => {}), rows = Math.ceil(names.length / C);
+await chrome.send('Emulation.setDeviceMetricsOverride', { width: C * (W + 4), height: rows * (H + 4), deviceScaleFactor: 1, mobile: false });
+await chrome.send('Page.navigate', { url: `${server.url}/${encodeURIComponent(names[0])}` }); await new Promise(r => setTimeout(r, 400));
+await chrome.evaluate(`(async () => { let k = 0; document.body.innerHTML = ''; document.body.style.cssText = 'margin:0;background:#567;overflow:hidden'; for (const n of ${JSON.stringify(names)}) { const c = document.createElement('canvas'); c.width = ${W}; c.height = ${H}; c.style.cssText = 'position:absolute;left:' + (k % ${C}) * ${W + 4} + 'px;top:' + Math.floor(k / ${C}) * ${H + 4} + 'px'; k++; document.body.append(c); const p = c.getContext('2d'); p.fillStyle = '#9aa'; p.fillRect(0, 0, ${W}, ${H}); try { const i = new Image(); i.src = '/' + encodeURIComponent(n); await i.decode(); const s = Math.min(${W} / i.width, ${H} / i.height); p.drawImage(i, (${W} - i.width * s) / 2, (${H} - i.height * s) / 2, i.width * s, i.height * s); } catch (e) { p.fillText('missing', 20, 60); } p.fillStyle = '#000b'; p.fillRect(0, 0, ${W}, 16); p.fillStyle = '#fff'; p.font = '12px Arial'; p.fillText(n.replace(/\\.(png|jpg)$/, ''), 3, 12); } return 1; })()`);
+await new Promise(r => setTimeout(r, 200)); await chrome.picture(out); await chrome.close(); server.close(); process.exit(0);

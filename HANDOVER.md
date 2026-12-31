@@ -45,7 +45,7 @@ After that comes the Unity side: repair faults 4 to 8 and write the C# code for 
 | Sounds | 40 short sounds cut from 18 recordings. Nothing plays them yet, and **nobody has listened to them** |
 | Unity | Has the files of the models, pictures and sounds, but no code that uses them |
 
-Checked on the unfinished state: the C# code compiles without errors or warnings, and the traffic test fails (fault 2). All other tests ran last on 0.6 and passed there.
+Checked on the unfinished state: the C# code compiles without errors or warnings, the Java part passes its 15 tests on simulated Android 8 and 14, and the traffic test fails (fault 2). All other tests ran last on 0.6 and passed there.
 
 ## Known faults
 
@@ -98,6 +98,8 @@ node tests/birds.mjs <work folder> 40                 40 minutes of bird life
 cd ../PanwadiHomecoming
 node Tools/map/build-map.mjs                          makes the map from the open data
 ```
+
+More tools for pictures and for tests without a phone and without Unity are in [Test-tools](Test-tools/README.md).
 
 [SETUP.md](PanwadiHomecoming/Documentation/SETUP.md) explains how to open the game in Unity 6000.3.31f1. On the first start Unity writes a `.meta` file next to every file. Add those files to Git as well.
 

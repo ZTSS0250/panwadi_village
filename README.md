@@ -24,6 +24,7 @@ The roads, the railway, the river, the fields and the outlines and places of the
 | `PhonePreview` | The preview app, which works without Unity |
 | `MapPage` | A web page on which the owner marks real places |
 | `For-0.8` | Models and sounds for the next version |
+| `Test-tools` | Scripts for tests and pictures |
 
 ## Licences
 
