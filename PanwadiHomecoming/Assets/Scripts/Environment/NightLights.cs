@@ -18,8 +18,6 @@ namespace Panwadi
         const float Farthest = 40f;
         // A lamp gets weaker over so many metres before it loses its light to a nearer one.
         const float FadeOver = 4f;
-        // Every lamp hangs about so high above the ground, as a share of its reach, and the ground right below gets so much light.
-        const float HeightShare = 0.45f, StrengthBelow = 0.665f;
 
         static readonly Color GlassByDay = new Color32(0xb9, 0xb9, 0xb2, 0xff);
         static readonly Color GlassAtNight = new Color32(0xff, 0xf0, 0xd2, 0xff);
@@ -35,6 +33,9 @@ namespace Panwadi
         [Tooltip("Where each lamp hangs, and how many metres around it are lit.")]
         [SerializeField] Vector3[] positions;
         [SerializeField] float[] reaches;
+        [Tooltip("Where the real light of each lamp stands, and how strong it is. Near a wall or a ceiling it is not in the lamp itself, or it would turn them white.")]
+        [SerializeField] Vector3[] lightPositions;
+        [SerializeField] float[] strengths;
         [SerializeField] MeshRenderer lampGlass;
         [SerializeField] MeshRenderer[] windows;
 
@@ -54,10 +55,12 @@ namespace Panwadi
         float shownDarkness = -1f;
 
         /// <summary>Called by the map builder with everything that shines.</summary>
-        public void SetUp(Vector3[] positions, float[] reaches, MeshRenderer lampGlass, MeshRenderer[] windows)
+        public void SetUp(Vector3[] positions, float[] reaches, Vector3[] lightPositions, float[] strengths, MeshRenderer lampGlass, MeshRenderer[] windows)
         {
             this.positions = positions;
             this.reaches = reaches;
+            this.lightPositions = lightPositions;
+            this.strengths = strengths;
             this.lampGlass = lampGlass;
             this.windows = windows;
         }
@@ -104,11 +107,11 @@ namespace Panwadi
                 lights[i].enabled = share > 0f;
                 if (share == 0f) continue;
 
-                float reach = reaches[nearest[i]], height = reach * HeightShare;
-                lights[i].transform.position = positions[nearest[i]];
-                lights[i].range = reach;
+                int lamp = nearest[i];
+                lights[i].transform.position = lightPositions[lamp];
+                lights[i].range = reaches[lamp];
                 // Unity divides by the square of the distance.
-                lights[i].intensity = StrengthBelow * height * height * share;
+                lights[i].intensity = strengths[lamp] * share;
             }
         }
 

@@ -22,7 +22,7 @@ namespace Panwadi.EditorTools
 
         static ParticleSystem CreateDrops(Transform parent)
         {
-            ParticleSystem drops = CreateSystem("Drops", parent, Rain.MostDrops, ArtAssets.RainDrop, out ParticleSystemRenderer renderer);
+            ParticleSystem drops = CreateSystem("Drops", parent, Rain.MostAfterTurn, ArtAssets.RainDrop, out ParticleSystemRenderer renderer);
             ParticleSystem.MainModule main = drops.main;
             main.startSize = DropWidth;
 

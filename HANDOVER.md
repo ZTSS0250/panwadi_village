@@ -1,6 +1,6 @@
-# Handover note, 31 December 2026, evening
+# Handover note, 2 January 2027
 
-The app is finished up to 0.7.1. The Unity side of 0.7 is being written: until this note says otherwise, its new code is neither complete nor checked. This note says where things stand and how to go on.
+This repository has the app up to 0.7.1, and the Unity project now has the same content. It is checked as far as that is possible without Unity, but it has never run in Unity. Two newer apps, 0.8 and 0.9, are finished on the owner's PC, and their sources will follow. This note says where things stand and how to go on.
 
 ## Where things stand
 
@@ -8,27 +8,26 @@ The app is finished up to 0.7.1. The Unity side of 0.7 is being written: until t
 |---|---|---|
 | 0.1 to 0.5 | The village from open map data, the businessman, camera and controls, houses in the style of the region, heights of the land | Finished |
 | 0.6 | Day and night, clouds, rain and thunder, street lamps, birds | Finished, kept under the Git tag `v0.6` |
-| **0.7** | Temples, tractor, cars, buses, trucks, motorcycles, sounds | **App finished: [Panwadi-Preview-0.7.1.apk](PhonePreview/Panwadi-Preview-0.7.1.apk).** The code for the Unity project is being written |
-| 0.8, first app | He drives a car or a motorcycle, rides in an auto-rickshaw, and the police come when he steals a vehicle | Not started |
-| 0.8, second app | Villagers, hand pump, cricket, school, cows, oxen, dogs, "Ram Ram" | Not started. Some material is in [For-0.8](For-0.8/CREDITS.md) |
-| Later | Shops, then the flight, the airport and the car journey | Not started |
+| **0.7** | Temples, tractor, cars, buses, trucks, motorcycles, sounds | **App finished: [Panwadi-Preview-0.7.1.apk](PhonePreview/Panwadi-Preview-0.7.1.apk).** The code for the Unity project is finished too, but nobody has started it yet: [Unity notes](PanwadiHomecoming/Documentation/UNITY_NOTES_0.7.md) |
+| 0.8 | He drives a car or a motorcycle, rides in an auto-rickshaw, and the police come when he steals a vehicle | App finished on 1 January 2027. Not in this repository yet, and not in the Unity project |
+| 0.9 | Villagers, hand pump, cricket, school, cows, oxen, dogs, "Ram Ram" | App finished on 2 January 2027. Not in this repository yet, and not in the Unity project |
+| 1.0 | The flight to Indore, the airport and the car journey, as a film before the game | In work |
+| Later | Shops, and everything since 0.8 in the Unity project | Not started |
 
 The project has two parts that show the same village:
 
-- `PanwadiHomecoming` is the real game, a Unity project. **It has never been opened in Unity.** Only a C# compiler has checked the code.
+- `PanwadiHomecoming` is the real game, a Unity project. **It has never been opened in Unity.** Compilers and tests outside Unity have checked it: see [what was checked, and how](PanwadiHomecoming/Documentation/UNITY_NOTES_0.7.md#what-was-checked-and-how).
 - `PhonePreview` is a small app without Unity, to see the village on a phone now. It was tested on a PC with a simulated phone, never on a real one.
 
 ## How to go on
 
-Open this folder in VS Code, start Claude Code and write: **Read HANDOVER.md and continue with the Unity side of 0.7.** Or, if the app matters more: **continue with 0.8.**
+Open this folder in VS Code, start Claude Code and write: **Read HANDOVER.md and go on.** The preview comes first, and then its rules go into the Unity project, as in 0.7. What 0.8 and 0.9 bring stands at the end of this note: the Unity project still needs all of it.
 
-The Unity side of 0.7 needs:
-
-1. C# code for traffic, vehicles, drivers and riders, sounds and the flags of the temples. The preview is the pattern: `traffic.js`, `vehicles.js`, `people.js` and `sounds.js` in `PhonePreview/src`. Both parts read the same files: `Assets/Maps/panwadi_map.json`, `Assets/Models/Vehicles`, `Assets/Settings/soundscape.json`.
-2. The five repairs below.
-3. New texts for the documents in `PanwadiHomecoming/Documentation`. Apart from the licence list and the Unity notes they still describe version 0.5.
+As soon as there is room for Unity, its first start matters more than anything new. [SETUP.md](PanwadiHomecoming/Documentation/SETUP.md) has the steps and a list of tests. The Unity notes say [what nobody has checked](PanwadiHomecoming/Documentation/UNITY_NOTES_0.7.md#what-nobody-has-checked), so look at that first.
 
 ## What 0.7 has
+
+All of this is in the app and in the Unity project.
 
 | Part | What to know |
 |---|---|
@@ -48,15 +47,13 @@ The Unity side of 0.7 needs:
 
 ## Known faults
 
-All of them are in the Unity project.
+The five faults of the Unity project that stood here are repaired. Three small ones are left. The [Unity notes](PanwadiHomecoming/Documentation/UNITY_NOTES_0.7.md#known-faults) say where they come from.
 
-| # | Where | What happens | Repair |
-|---|---|---|---|
-| 1 | `NightLights.cs`, line 111 | At night the walls behind door bulbs turn white | See [Unity notes](PanwadiHomecoming/Documentation/UNITY_NOTES_0.6.md) |
-| 2 | `Rain.cs`, line 49 | Hardly any rain for 0.4 seconds after a quick half turn | See Unity notes |
-| 3 | `HudPrefabBuilder.cs`, lines 129 and 131, `SceneBuilder.cs`, lines 74 and 76 | Two long texts are cut off on 4:3 screens | See Unity notes |
-| 4 | `WindowLight.shader`, line 17 | A number is outside the range that Unity allows | `Offset -1, -1` |
-| 5 | `NightLightBuilder.cs`, line 50 | Lit windows glow by day in the editor, not in the game | After that line add `windows[group].enabled = false;` |
+| Where | What happens |
+|---|---|
+| Unity project | 18 of the 88 lamps on poles hang so close to a house that a part of its wall turns white at night |
+| App and Unity project | A vehicle that stands across the road can be touched at a corner by another one |
+| App and Unity project | Seen from close by, the ends of the sleeves of two men and the hem of the sari look like the teeth of a saw |
 
 ## What is needed from the owner
 
@@ -71,11 +68,11 @@ All of them are in the Unity project.
 - The older apps 0.1 to 0.7, which are in `PhonePreview/older` on the same PC.
 - Two recordings of playing children, because nobody has checked what they say.
 
-## Plan for 0.8
+## What 0.8 and 0.9 bring
 
-The owner asked for all of this. It comes in two apps, so that the first can be tried early.
+The owner asked for all of this. Both apps do it, and the Unity project has to do the same.
 
-**First app: driving, auto-rickshaw, police**
+**0.8: driving, auto-rickshaw, police**
 
 - One car and one motorcycle belong to him. He walks up to a parked vehicle, taps a button and drives: the joystick steers, two buttons are for speed and brake.
 - He stops an auto-rickshaw at the roadside, rides along and gets off where he likes.
@@ -83,7 +80,7 @@ The owner asked for all of this. It comes in two apps, so that the first can be 
 - No weapons and no fighting. That was the first rule of this game.
 - No police station on the map: nobody has told us whether Panwadi has one, or where.
 
-**Second app: the people and animals of the village**
+**0.9: the people and animals of the village**
 
 - Villagers walk, sit and talk in groups. When he comes near, they turn to him, fold their hands and say "Ram Ram", as a voice and as text.
 - Women fetch water at the hand pump, children play cricket, others walk to school.

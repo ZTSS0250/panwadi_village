@@ -28,7 +28,7 @@ namespace Panwadi
             headingDegrees = stop.headingDegrees + 180f;
 
             Vector3 above = position + Vector3.up * 20f;
-            if (Physics.Raycast(above, Vector3.down, out RaycastHit ground, 40f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            if (Physics.Raycast(above, Vector3.down, out RaycastHit ground, 40f, VehicleManager.AllButVehicles, QueryTriggerInteraction.Ignore))
             {
                 position = ground.point;
             }

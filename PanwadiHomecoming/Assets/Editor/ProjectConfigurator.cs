@@ -17,6 +17,9 @@ namespace Panwadi.EditorTools
             PlayerSettings.companyName = "Panwadi";
             // Unity uses this name in file paths, so it cannot contain the colon from the title.
             PlayerSettings.productName = "Panwadi - The Homecoming";
+            PlayerSettings.bundleVersion = "0.7";
+            // Android installs a new version over an old one only if this number has not become smaller.
+            PlayerSettings.Android.bundleVersionCode = 7;
             PlayerSettings.colorSpace = ColorSpace.Linear;
 
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
@@ -24,6 +27,8 @@ namespace Panwadi.EditorTools
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            // Otherwise the picture does not turn to the other side on a phone that is told not to turn it.
+            PlayerSettings.Android.autoRotationBehavior = AndroidAutoRotationBehavior.Sensor;
 
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.panwadi.homecoming");
             // 64-bit builds need IL2CPP, and current phones and the Play Store need 64-bit.
@@ -31,6 +36,8 @@ namespace Panwadi.EditorTools
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+            // Otherwise the phone works out the shapes of all roads and houses for the physics each time the village opens.
+            PlayerSettings.bakeCollisionMeshes = true;
         }
 
         /// <summary>Creates a render pipeline tuned for mid-range phones, once, and makes the project use it.</summary>
@@ -51,11 +58,17 @@ namespace Panwadi.EditorTools
                 pipeline.supportsHDR = false;
                 pipeline.supportsCameraDepthTexture = false;
                 pipeline.supportsCameraOpaqueTexture = false;
-                pipeline.mainLightShadowmapResolution = 1024;
+                // One dot is about 6 cm wide on the ground. Arms and wheels would get lost between larger ones.
+                pipeline.mainLightShadowmapResolution = 2048;
                 pipeline.shadowDistance = 45f;
                 pipeline.shadowCascadeCount = 1;
                 // The ground is one large object that all these lamps shine on.
                 pipeline.maxAdditionalLightsCount = NightLights.LightCount;
+                // Soft shadows can be switched on only like this. SceneBuilder asks the sun for the same quality, because Unity looks at both.
+                var hidden = new SerializedObject(pipeline);
+                hidden.FindProperty("m_SoftShadowsSupported").boolValue = true;
+                hidden.FindProperty("m_SoftShadowQuality").intValue = (int)SoftShadowQuality.Low;
+                hidden.ApplyModifiedPropertiesWithoutUndo();
                 AssetDatabase.CreateAsset(pipeline, PipelinePath);
             }
 

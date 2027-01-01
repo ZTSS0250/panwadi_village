@@ -21,24 +21,27 @@ The village layout comes from open map data. The labelled plan is [panwadi_map.s
 | **Pond** between NH 52 and the railway (squares I6 to K5) | Copernicus Sentinel-2, 14 December 2026 | Real. It is 2 hectares in December, up to 3.5 after the monsoon, and dry in late April and May. The depth is a guess. |
 | Dry stream in the south | Worked out from older height data (Copernicus GLO-30) and from the row of trees along it | Estimated. No map shows it. |
 | Panchayat, school, haat, bank, Ramlal Chowk, well, petrol pump and restaurant: **names on the pause map of the phone preview only** | PMGSY GeoSadak, Wikidata, Reserve Bank of India, Central Ground Water Board, Overture Maps (the restaurant; its entries come from Facebook pages) | The places exist, their points are 15 to 60 m off. Which building it is, is not known, so no building carries a name. **Not confirmed by anybody from the village.** |
-| **Panwadi Bus Stop** | A guess: the free spot on the village side of NH 52, where the main village road meets it (square G8). A bank kiosk with the address "Main Road, Bus Stand, Panwadi" is 43 m away. | **Not confirmed** |
+| **Panwadi Bus Stop** | A guess: the free spot on the village side of NH 52, where the main village road meets it (square G8). A bank kiosk with the address "Main Road, Bus Stand, Panwadi" is about 40 m away. | **Not confirmed** |
 | **The other village lanes** (7.8 km) | Worked out by `Tools/map/lanes.mjs` from the gaps between the houses | **Estimated.** No open map shows them. Most gaps are probably lanes, but some will be courtyards or walled. |
-| Where the front door is | Worked out: the wall that faces the nearest road or lane within 14 m and has free ground in front of it (1,153 houses). Otherwise the side with the most room (309). 11 houses have no free wall for a door. | Estimated. No data shows a real door. |
+| Where the front door is | Worked out: the wall that faces the nearest road or lane within 14 m and has free ground in front of it (1,154 houses). Otherwise the side with the most room (308). 11 houses have no free wall for a door. | Estimated. No data shows a real door. |
 | Two level crossings (squares C13 and I8) and the places where roads pass the river | Where the lines cross | Real places. Whether the straight crossing at I8 is still open is not known. Where the village road (N10) and the field road (K10) pass the river, the heights show no raised bridge, so the game shows low causeways (rapta). |
 | Road widths | Typical Indian road widths, such as 7.5 m for each side of NH 52 | Estimated |
 | Width (5 m of water) of the river | Satellite pictures with 10 m detail show no open water in December, so it must be narrower than that | Estimated |
 | Railway electrification | OpenStreetMap | Real. The positions of the masts are typical, not surveyed. |
-| Temples, mosque | No open data set has them | Missing. The game does not invent them. |
+| **Four temples** (squares H8, K8 and E8, and a small shrine in D7) | People from the village say that there are three or four. No open map shows one. The map tool looks for a free spot near a point that was chosen for each. | **Invented**, places and looks. None has a name in the game. |
+| Mosque | No open data set has it | Missing |
+| **Traffic**: 13 routes, 32 parked vehicles | The routes follow the real roads and keep to the left. Which vehicles drive where, how often, and which are parked is made up. | **Invented** |
+| Lamps on power poles, bulbs above doors, lit windows | Chance | **Invented** |
 | Shops | Two online shops from the list of the Reserve Bank of India were left out: not confirmed, and their licence is not certain | Not shown. The game does not invent others. |
 
 ### How the houses and lanes look
 
-Apart from these eleven metal roofs, no open data shows the walls and roofs of Panwadi. The game therefore dresses the real outlines like other villages and small towns of this part of Madhya Pradesh. 670 of the 1,473 houses look old: walls of mud, whitewash, limewash or old brick under low roofs of clay tiles or metal sheet. The others look newer: brick, cement or paint, nearly all with a flat roof.
+Apart from these eleven metal roofs, no open data shows the walls and roofs of Panwadi. The game therefore dresses the real outlines like other villages and small towns of this part of Madhya Pradesh. 669 of the 1,473 houses look old: walls of mud, whitewash, limewash or old brick under low roofs of clay tiles or metal sheet. The others look newer: brick, cement or paint, nearly all with a flat roof.
 
 | Invented detail | What it follows |
 |---|---|
 | Wall materials and colours, doors, windows, slabs, railings, unfinished upper floors, water tanks | Openly licensed photos of the region, the nearest one taken about 10 km away |
-| Which houses look old (670 of 1,473: mud, whitewash, limewash or old brick, low walls) | An order by likelihood, not a measurement. It uses the height of the house, its roof colour where a satellite can see it alone, whether it already stood there in 2016 (1,091 did, 188 first appear from 2017 to 2023), when the ground was first built up, and whether it stands in the old core on the mound. The last one is an assumption. The total was set to what the census of 2011 and the change in rural India since then ([India Housing Report](https://indiahousingreport.in/outputs/data-tales/deconstructing-the-pucca-house/)) suggest. **Many single houses will be wrong.** |
+| Which houses look old (669 of 1,473: mud, whitewash, limewash or old brick, low walls) | An order by likelihood, not a measurement. It uses the height of the house, its roof colour where a satellite can see it alone, whether it already stood there in 2016 (1,091 did, 188 first appear from 2017 to 2023), when the ground was first built up, and whether it stands in the old core on the mound. The last one is an assumption. The total was set to what the census of 2011 and the change in rural India since then ([India Housing Report](https://indiahousingreport.in/outputs/data-tales/deconstructing-the-pucca-house/)) suggest. **Many single houses will be wrong.** |
 | Which houses have which roof: 52 % flat, 30 % clay tiles, 19 % metal sheet | The shares follow the census of 2011 for Panwadi: 37 % tiles, 24 % metal or asbestos sheet, 20 % concrete, 15 % stone slabs. The game has more flat roofs than that, on the assumption that Panwadi has changed like the rest of rural India since then. |
 | Low platforms beside front doors (otla), open drains on one side of the paved lanes with stone slabs over them | The same photos |
 | Which lanes are paved (29 % of their length) and which are earth | The Mission Antyodaya survey of 2020 (Government of India, read through the India Data Portal) calls the inner roads of the village partly paved, but does not say which. The game paves the busier ones. |
@@ -65,8 +68,8 @@ Then edit `Tools/map/village.json`. This is the bus stop entry:
 {
   "id": "bus_stop",
   "label": "Panwadi Bus Stop",
-  "lat": 23.5056218,
-  "lon": 76.4029542,
+  "lat": 23.5056095,
+  "lon": 76.4029658,
   "headingDegrees": 319,
   "accuracy": 60,
   "verified": false,
@@ -76,7 +79,17 @@ Then edit `Tools/map/village.json`. This is the bus stop entry:
 
 `headingDegrees` is the direction the front faces: 0 is north, 90 east, 180 south, 270 west. `accuracy` says how many metres the real place can be away. Set `verified` to `true` once somebody from the village has confirmed the place, and write in `note` when that was. Leave out the name, because this text is published with the map.
 
-To add a temple, school or shop, copy the entry, give it a new `id` and fill in its own position. It then appears on the plan and on the preview's village map. Only the bus stop has a 3D model so far.
+To add a school or a shop, copy the entry, give it a new `id` and fill in its own position. It then appears on the plan and on the preview's village map. Only the bus stop and the temples have a 3D model so far.
+
+Temples have a list of their own, `temples`. Once the real place of one is known, replace its entry with a line like this:
+
+```json
+{ "kind": "hall", "x": -403.97, "z": 91.65, "heading": 310 }
+```
+
+`x` is (longitude - 76.4075088) × 102,138 and `z` is (latitude - 23.5041816) × 110,751. `heading` is the direction that the door faces, counted as above. `kind` chooses the looks: `hall` has an open hall with a stepped roof, `dome` is the largest and has a dome over its hall, `porch` is the smallest and has a porch with a flat roof.
+
+The list `traffic` holds the routes of the vehicles, and `parked` says near which points some of them are parked.
 
 Finally rebuild:
 
@@ -136,7 +149,7 @@ Google's 3D tiles can be streamed into Unity through Cesium. That needs an API k
 
 | File | Purpose |
 |---|---|
-| `Tools/map/village.json` | Origin, area, parts of the village, survey roads to add, road names, roads under the railway, and landmarks. Edit this one. |
+| `Tools/map/village.json` | Origin, area, parts of the village, survey roads to add, road names, roads under the railway, temples, traffic, parked vehicles and landmarks. Edit this one. |
 | `Tools/map/source/osm.json` | Saved copy of the OpenStreetMap data. The river in it is not used any more. |
 | `Tools/map/source/houses.geojson` | House outlines with their source, height, floors, the year in which a new house first appears (`firstYear`), how likely an old-looking house is (`oldLook`, 0 to 1), and the eleven metal roofs that satellite pictures show (`roof`) |
 | `Tools/map/source/detected_roads.geojson` | Lanes, roads and field tracks that computers saw in satellite images, with the source of each |

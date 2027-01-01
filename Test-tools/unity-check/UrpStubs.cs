@@ -11,4 +11,6 @@ namespace UnityEngine.Rendering.Universal {
     public float renderScale { get; set; } public int msaaSampleCount { get; set; } public bool supportsHDR { get; set; }
     public bool supportsCameraDepthTexture { get; set; } public bool supportsCameraOpaqueTexture { get; set; }
     public int mainLightShadowmapResolution { get; set; } public float shadowDistance { get; set; } public int shadowCascadeCount { get; set; } public int maxAdditionalLightsCount { get; set; }
-    public override RenderPipeline CreatePipeline() => null; } }
+    public override RenderPipeline CreatePipeline() => null; }
+  public enum SoftShadowQuality { UsePipelineSettings, Low, Medium, High }
+  public partial class UniversalAdditionalLightData : MonoBehaviour { public SoftShadowQuality softShadowQuality { get; set; } } }

@@ -1,8 +1,10 @@
 using System;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -14,6 +16,11 @@ namespace Panwadi.EditorTools
         const string CameraSettingsPath = "Assets/Settings/ThirdPersonCameraSettings.asset";
         const string DaylightPath = "Assets/Settings/daylight.json";
         const string BirdsPath = "Assets/Models/Village/birds.json";
+        const string VehicleFolder = "Assets/Models/Vehicles";
+        const string PeopleFolder = "Assets/Models/People";
+
+        // Everybody who can ride on a vehicle. The children are missing, because they only have movements that PeopleManager does not load yet.
+        static readonly string[] Riders = { "man_jacket", "man_old", "man_shirt", "man_turban", "man_young", "woman_sari", "woman_suit" };
 
         static readonly string MenuScene = ScenePath("MainMenu", SceneFlow.MainMenu);
         static readonly string VillageScene = ScenePath("Panwadi", SceneFlow.Village);
@@ -70,10 +77,7 @@ namespace Panwadi.EditorTools
             ((RectTransform)quit.transform).Place(centre, new Vector2(0f, -260f), new Vector2(620f, 110f));
 
             var map = EditorAssets.Load<MapDefinition>(MapPrefabBuilder.DefinitionPath);
-            var bottom = new Vector2(0.5f, 0f);
-            UiFactory.CreateGuessedNote(area).Place(bottom, new Vector2(0f, 145f), new Vector2(1700f, 60f));
-            Text attribution = UiFactory.CreateSmallPrint("Attribution", area, map.attribution);
-            attribution.rectTransform.Place(bottom, new Vector2(0f, 60f), new Vector2(1700f, 90f));
+            Text attribution = UiFactory.CreateSmallPrint(area, 0f, 12f, map.attribution);
 
             EditorAssets.SetReferences(canvas.AddComponent<MainMenuController>(), ("playButton", play), ("quitButton", quit), ("map", map), ("attributionLabel", attribution));
         }
@@ -99,11 +103,13 @@ namespace Panwadi.EditorTools
             var follow = camera.gameObject.AddComponent<ThirdPersonCameraController>();
             var arrival = new GameObject("VillageArrival").AddComponent<VillageArrival>();
             var birds = new GameObject("Birds").AddComponent<BirdManager>();
+            VehicleManager vehicles = CreateTraffic(village.transform, controller, camera, day, weather);
+            AudioManager sounds = SoundBuilder.Create(village, controller, camera.transform, day, weather, vehicles);
 
             EditorAssets.SetReferences(map, ("definition", EditorAssets.Load<MapDefinition>(MapPrefabBuilder.DefinitionPath)));
             EditorAssets.SetReferences(controller, ("input", input), ("cameraTransform", camera.transform));
             EditorAssets.SetReferences(follow, ("settings", EditorAssets.LoadOrCreate<ThirdPersonCameraSettings>(CameraSettingsPath)), ("input", input), ("target", player.transform));
-            EditorAssets.SetReferences(hud.GetComponent<UIManager>(), ("map", map), ("player", player.transform), ("cameraTransform", camera.transform), ("day", day), ("weather", weather));
+            EditorAssets.SetReferences(hud.GetComponent<UIManager>(), ("map", map), ("player", player.transform), ("cameraTransform", camera.transform), ("day", day), ("weather", weather), ("sounds", sounds));
             EditorAssets.SetReferences(village.GetComponentInChildren<NightLights>(), ("day", day), ("viewer", camera.transform), ("glowMaterial", ArtAssets.LampGlow));
             EditorAssets.SetReferences(birds, ("player", player.transform), ("day", day), ("weather", weather), ("ground", village.GetComponentInChildren<Terrain>()),
                 ("perches", village.GetComponent<BirdPerches>()), ("shapes", EditorAssets.Load<TextAsset>(BirdsPath)), ("material", ArtAssets.Bird));
@@ -114,6 +120,27 @@ namespace Panwadi.EditorTools
             map.GetArrivalPoint(out Vector3 position, out float heading);
             player.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, heading, 0f));
             camera.transform.SetPositionAndRotation(position + Quaternion.Euler(0f, heading, 0f) * new Vector3(0.35f, 2.2f, -3.5f), Quaternion.Euler(12f, heading, 0f));
+        }
+
+        /// <summary>All vehicles, and the people who ride on them.</summary>
+        static VehicleManager CreateTraffic(Transform village, PlayerController player, Camera camera, DayCycle day, WeatherController weather)
+        {
+            var people = new GameObject("People").AddComponent<PeopleManager>();
+            people.SetUp(Array.ConvertAll(Riders, name => EditorAssets.Load<TextAsset>($"{PeopleFolder}/{name}.bytes")), Array.ConvertAll(Riders, name => EditorAssets.Load<Texture2D>($"{ArtAssets.PeopleTextures}/{name}.png")));
+            EditorAssets.SetReferences(people, ("movements", EditorAssets.Load<TextAsset>($"{PeopleFolder}/movements.bytes")), ("material", ArtAssets.Person), ("viewer", camera.transform));
+
+            // In the order of their names. Which model a vehicle gets depends on the order.
+            TextAsset[] models = AssetDatabase.FindAssets("t:TextAsset", new[] { VehicleFolder }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(path => path, StringComparer.Ordinal).Select(EditorAssets.Load<TextAsset>).ToArray();
+            var vehicles = new GameObject("Vehicles").AddComponent<VehicleManager>();
+            vehicles.SetUp(models);
+            EditorAssets.SetReferences(vehicles, ("plan", EditorAssets.Load<TrafficPlan>(TrafficPlanBuilder.PlanPath)), ("player", player), ("day", day),
+                ("ground", village.GetComponentInChildren<Terrain>()), ("roads", village.Find("Roads")), ("railway", village.Find("Railway")));
+
+            var drawing = vehicles.gameObject.AddComponent<VehicleRenderer>();
+            drawing.SetUp(Array.ConvertAll(models, model => EditorAssets.Load<Texture2D>($"{ArtAssets.VehicleTextures}/{model.name}.png")));
+            EditorAssets.SetReferences(drawing, ("vehicles", vehicles), ("people", people), ("day", day), ("weather", weather), ("viewer", camera),
+                ("paintMaterial", ArtAssets.Vehicle), ("shadowMaterial", ArtAssets.VehicleShadow), ("beamMaterial", ArtAssets.HeadlightBeam), ("lampMaterial", ArtAssets.VehicleLamp));
+            return vehicles;
         }
 
         static Camera CreateCamera()
@@ -150,6 +177,7 @@ namespace Panwadi.EditorTools
             sun.color = new Color(1f, 0.93f, 0.8f);
             sun.intensity = 1.4f;
             sun.shadows = LightShadows.Soft;
+            sun.gameObject.AddComponent<UniversalAdditionalLightData>().softShadowQuality = SoftShadowQuality.Low;
             sun.transform.rotation = Quaternion.Euler(34f, 50f, 0f);
 
             RenderSettings.skybox = ArtAssets.Sky;

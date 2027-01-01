@@ -48,13 +48,19 @@ namespace Panwadi
             bool paused = next == GameState.Paused;
             Time.timeScale = paused ? 0f : 1f;
             AudioListener.pause = paused;
+            // Somebody who only looks and listens touches nothing, and the phone would go dark and lock itself.
+            Screen.sleepTimeout = next is GameState.Exploring or GameState.Cinematic ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
             StateChanged?.Invoke(next);
         }
 
-        // A phone call or the home button should leave the player at the pause menu.
         void OnApplicationPause(bool paused)
         {
-            if (paused && State == GameState.Exploring) SetState(GameState.Paused);
+            if (!paused) return;
+
+            // The sensitivity of the camera is not saved before, because the slider changes it with every movement of the finger.
+            PlayerPrefs.Save();
+            // A phone call or the home button should leave the player at the pause menu.
+            if (State == GameState.Exploring) SetState(GameState.Paused);
         }
     }
 }

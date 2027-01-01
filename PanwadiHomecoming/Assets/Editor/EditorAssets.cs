@@ -44,13 +44,22 @@ namespace Panwadi.EditorTools
         public static GameObject SaveAsPrefab(GameObject source, string path)
         {
             EnsureFolder(Path.GetDirectoryName(path));
+            // Unity loses changes of a model inside the prefab if nobody tells it about them.
+            foreach (Component part in source.GetComponentsInChildren<Component>(true))
+            {
+                if (!PrefabUtility.IsPartOfPrefabInstance(part)) continue;
+
+                PrefabUtility.RecordPrefabInstancePropertyModifications(part);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(part.gameObject);
+            }
+
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(source, path, out bool saved);
             Object.DestroyImmediate(source);
             if (!saved) throw new InvalidOperationException($"Unity could not save the prefab {path}.");
             return prefab;
         }
 
-        /// <summary>Fills private [SerializeField] references, and fails loudly if a field was renamed or has another type.</summary>
+        /// <summary>Fills private [SerializeField] references, and fails loudly if a field was renamed or has another type, or if there is nothing to fill it with.</summary>
         public static void SetReferences(Object target, params (string field, Object value)[] references)
         {
             var serialized = new SerializedObject(target);
@@ -58,6 +67,7 @@ namespace Panwadi.EditorTools
             {
                 SerializedProperty property = serialized.FindProperty(field);
                 if (property == null) throw new MissingFieldException(target.GetType().Name, field);
+                if (value == null) throw new InvalidOperationException($"There is nothing to put into {target.GetType().Name}.{field}.");
                 property.objectReferenceValue = value;
                 if (property.objectReferenceValue != value)
                 {

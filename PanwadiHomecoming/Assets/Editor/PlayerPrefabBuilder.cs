@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Panwadi.EditorTools
 {
@@ -51,6 +52,7 @@ namespace Panwadi.EditorTools
             var animator = model.GetComponent<Animator>();
             animator.runtimeAnimatorController = animations;
             animator.applyRootMotion = false;
+            foreach (SkinnedMeshRenderer skin in model.GetComponentsInChildren<SkinnedMeshRenderer>()) AddShadow(skin);
 
             var animation = player.AddComponent<PlayerAnimationController>();
             EditorAssets.SetReferences(animation, ("player", controller), ("settings", movement), ("animator", animator));
@@ -161,6 +163,20 @@ namespace Panwadi.EditorTools
             AnimatorStateTransition change = from.AddTransition(to);
             change.duration = 0.12f;
             change.AddCondition(comparison, MovingSpeed, PlayerAnimationController.SpeedParameter);
+        }
+
+        /// <summary>A second figure in the same posture that only casts the shadow. His own materials would push it inwards by up to one dot of the shadow map, and his legs are only two or three dots thick.</summary>
+        static void AddShadow(SkinnedMeshRenderer skin)
+        {
+            var shadow = new GameObject("Shadow").AddComponent<SkinnedMeshRenderer>();
+            shadow.transform.SetParent(skin.transform, false);
+            shadow.sharedMesh = skin.sharedMesh;
+            shadow.bones = skin.bones;
+            shadow.rootBone = skin.rootBone;
+            shadow.localBounds = skin.localBounds;
+            shadow.sharedMaterials = Array.ConvertAll(skin.sharedMaterials, part => ArtAssets.PlayerShadow);
+            shadow.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            skin.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         static void AddTravelBag(Transform player, Transform model)

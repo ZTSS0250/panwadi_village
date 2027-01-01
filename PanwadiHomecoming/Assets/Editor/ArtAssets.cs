@@ -8,6 +8,9 @@ namespace Panwadi.EditorTools
     /// <summary>Texture import settings and materials. A material that already exists is left alone, so it can be tuned by hand.</summary>
     static class ArtAssets
     {
+        /// <summary>One picture for each model, with the same name.</summary>
+        public const string PeopleTextures = "Assets/Textures/People", VehicleTextures = "Assets/Textures/Vehicles";
+
         const string EnvironmentTextures = "Assets/Textures/Environment";
         const string CharacterTextures = "Assets/Textures/Characters";
         const string UiTextures = "Assets/Textures/UI";
@@ -46,7 +49,15 @@ namespace Panwadi.EditorTools
 
         public static Material BusStopSign => Textured("BusStopSign", "sign_bus_stop");
         public static Material Temple => Textured("Temple", "temple_atlas");
-        public static Material Flag => Textured("Flag", "temple_atlas");
+        /// <summary>Has the picture of the temples too, but waves in the wind. For that it must know where the cloth lies in the picture.</summary>
+        public static Material Flag => Material("Flag", "Panwadi/Flag", material =>
+        {
+            Rect cloth = new TempleAtlas()["flag"];
+            material.SetTexture("_Picture", EditorAssets.Load<Texture2D>($"{EnvironmentTextures}/temple_atlas.png"));
+            material.SetFloat("_Left", cloth.xMin);
+            material.SetFloat("_Width", cloth.width);
+        });
+
         public static Material Steel => Plain("Steel", new Color(0.34f, 0.33f, 0.32f), 0.35f);
         public static Material Concrete => Textured("Concrete", "concrete");
         public static Material Cable => Plain("Cable", new Color(0.07f, 0.07f, 0.075f), 0.2f);
@@ -81,7 +92,16 @@ namespace Panwadi.EditorTools
         });
 
         /// <summary>One for all birds. Their colours come with the meshes.</summary>
-        public static Material Bird => Material("Bird", "Panwadi/Bird", material => material.enableInstancing = true);
+        public static Material Bird => ForMany("Bird", "Panwadi/Bird");
+
+        /// <summary>One for all people. PeopleManager adds the picture of each figure.</summary>
+        public static Material Person => ForMany("Person", "Panwadi/Person");
+
+        /// <summary>One for all vehicles. VehicleRenderer adds the picture of each model.</summary>
+        public static Material Vehicle => ForMany("Vehicle", "Panwadi/Vehicle");
+        public static Material VehicleShadow => ForMany("VehicleShadow", "Panwadi/Vehicle Shadow");
+        public static Material VehicleLamp => ForMany("VehicleLamp", "Panwadi/Vehicle Lamp");
+        public static Material HeadlightBeam => ForMany("HeadlightBeam", "Panwadi/Headlight Beam");
 
         public static Material Character(string part) => Material($"Businessman_{part}", LitShader, material =>
         {
@@ -90,6 +110,9 @@ namespace Panwadi.EditorTools
             material.EnableKeyword("_NORMALMAP");
             material.SetFloat(Smoothness, 0.25f);
         });
+
+        /// <summary>For the figure that casts his shadow. Of this shader only the shadow is used, because it keeps its full width.</summary>
+        public static Material PlayerShadow => Material("PlayerShadow", "Panwadi/Vehicle", material => { });
 
         public static Sprite Icon(string name) => EditorAssets.Load<Sprite>($"{UiTextures}/ui_{name}.png");
 
@@ -133,6 +156,25 @@ namespace Panwadi.EditorTools
                 if (name.EndsWith("_normal.png")) importer.textureType = TextureImporterType.NormalMap;
                 importer.maxTextureSize = 1024;
             });
+
+            Configure(VehicleTextures, (importer, name) => FitToModel(importer));
+
+            Configure(PeopleTextures, (importer, name) =>
+            {
+                FitToModel(importer);
+                // Clothes are stored as masks at half brightness, so the faults of a strong compression would show twice as much.
+                importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            });
+        }
+
+        /// <summary>The picture of a model never repeats and has no holes.</summary>
+        static void FitToModel(TextureImporter importer)
+        {
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.anisoLevel = 2;
+            importer.alphaSource = TextureImporterAlphaSource.None;
+            // Some are 640 or 768 dots wide. Unity would stretch them to a power of two.
+            importer.npotScale = TextureImporterNPOTScale.None;
         }
 
         static void Configure(string folder, Action<TextureImporter, string> apply)
@@ -154,6 +196,9 @@ namespace Panwadi.EditorTools
             material.SetColor(BaseColor, color);
             material.SetFloat(Smoothness, smoothness);
         });
+
+        /// <summary>For things that are drawn many at a time.</summary>
+        static Material ForMany(string name, string shaderName) => Material(name, shaderName, material => material.enableInstancing = true);
 
         static Material Material(string name, string shaderName, Action<Material> configure)
         {

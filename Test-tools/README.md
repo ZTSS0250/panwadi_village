@@ -45,4 +45,29 @@ This finds errors in the C# code. It is not a test in Unity. The libraries belon
 
 ## `geometry`: check the shapes of the map builder
 
-`node harness.mjs <libraries> ../../PanwadiHomecoming <temporary folder>` runs the map builder of the Unity project outside Unity and checks roads, roofs and terrain. **It does not compile at the moment.** Since 0.6 the map builder also needs `NightLightBuilder.cs` in the list of files in `harness.mjs`, and stand-ins for `NightLights` and `BirdPerches` in `Shim.cs`.
+`node harness.mjs <libraries> ../../PanwadiHomecoming <temporary folder>`
+
+This runs the map builder of the Unity project outside Unity. It checks the roads, the roofs, the heights of the land, the lamps, the temples, and the places for birds and sounds. That takes about a minute. The stand-ins for Unity are those of the phone preview, `PhonePreview/tools/export/EngineStandIns.cs`.
+
+This test and the two below use only the compiler `roslyn/x` from `<libraries>`.
+
+## `traffic`: let the vehicles of the Unity project drive
+
+Both scripts run `Assets/Scripts/Vehicle` of the Unity project outside Unity.
+
+| Command | What it does |
+|---|---|
+| `node drive.mjs <libraries> ../../PanwadiHomecoming <temporary folder> [seeds] [minutes] [steps for each second] [first seed]` | Six seeds of four minutes, if nothing else is said. Looks for vehicles that touch each other or hang somewhere. Then somebody steps in front of a vehicle on every route, stands below a bridge, and blocks the highway for ten minutes. Also checks that no memory is taken while no new vehicle comes |
+| `node compare.mjs <libraries> ../../PanwadiHomecoming <temporary folder> [exact \| shipped \| both] [seed ...]` | Lets `PhonePreview/src/traffic.js` and the C# code drive with the same dice and the same player, and compares all routes, speeds and vehicles. `exact` counts with 64 bits on both sides, so that only a slip in the rules can make a difference. `shipped` counts as Unity does |
+
+## `sounds`: compare the sounds by numbers
+
+These scripts run `Assets/Scripts/Audio` of the Unity project outside Unity. Nothing can be heard.
+
+| Command | What it does |
+|---|---|
+| `node compare.mjs <libraries> ../../PanwadiHomecoming <temporary folder> [exact \| shipped \| both] [seed ...]` | Compares every sound with `PhonePreview/src/sounds.js`: when it plays, how loud, how high and from which side. Then the limiter with the one of a browser |
+| `node steps.mjs <libraries> ../../PanwadiHomecoming <temporary folder>` | Compares when his steps sound with `PhonePreview/src/footShadows.js` |
+| `node mix.mjs <libraries> ../../PanwadiHomecoming <temporary folder> [minutes] [seed] [scene]` | Adds up the real recordings in 2 minutes of each scene and measures how loud everything is together behind the limiter. What is above 1 would be cut off |
+
+Run the two `compare.mjs` whenever the rules change on one of the two sides.

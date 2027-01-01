@@ -10,10 +10,12 @@ namespace Panwadi
     {
         const string TimeKey = "choice_time";
         const string WeatherKey = "choice_weather";
+        const string SoundKey = "choice_sound";
 
         // In the order of TimeChoice and WeatherChoice. Keep in step with src/main.js of the phone preview.
         static readonly string[] TimeLabels = { "Time: goes by", "Time: morning", "Time: midday", "Time: evening", "Time: night" };
         static readonly string[] WeatherLabels = { "Weather: changes", "Weather: clear", "Weather: cloudy", "Weather: rain" };
+        static readonly string[] SoundLabels = { "Sounds: on", "Sounds: off" };
 
         [SerializeField] MobileInputManager input;
         [SerializeField] GameObject touchControls;
@@ -24,6 +26,7 @@ namespace Panwadi
         [SerializeField] Slider sensitivitySlider;
         [SerializeField] Button timeButton;
         [SerializeField] Button weatherButton;
+        [SerializeField] Button soundButton;
         [SerializeField] Text clockLabel;
         [SerializeField] Text locationLabel;
         [SerializeField] Button streetViewButton;
@@ -36,6 +39,7 @@ namespace Panwadi
         [SerializeField] Transform cameraTransform;
         [SerializeField] DayCycle day;
         [SerializeField] WeatherController weather;
+        [SerializeField] AudioManager sounds;
 
         int shownMinute = -1;
 
@@ -63,6 +67,7 @@ namespace Panwadi
                 // Nobody wants to wait until the chosen clouds have come.
                 if (isTapped || choice != (int)WeatherChoice.Changes) weather.Settle();
             });
+            ConnectChoice(soundButton, SoundKey, SoundLabels, (choice, isTapped) => sounds.IsOn = choice == 0);
             // The map can be rebuilt from new sources without rebuilding this menu.
             attributionLabel.text = map.Definition.attribution;
 

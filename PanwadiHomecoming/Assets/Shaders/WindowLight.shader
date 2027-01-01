@@ -14,7 +14,7 @@ Shader "Panwadi/Window Light"
         Blend One One
         ZWrite Off
         // Far away, the few centimetres in front of the wall are too little for the depth buffer.
-        Offset -2, -4
+        Offset -1, -1
 
         Pass
         {

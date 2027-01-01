@@ -96,10 +96,16 @@ After a change to the map, run all stages again. The code is written twice, so c
 | `src/hero.js` | `PlayerPrefabBuilder`, `PlayerAnimationController`, `CarriedBag` |
 | `src/world.js`, `src/trees.js` | `SceneBuilder` (light and haze), `ArtAssets` (materials), `MapPrefabBuilder` (trees) |
 | `src/daylight.js`, `src/weather.js`, `src/birds.js` | `DayCycle`, `WeatherController`, `BirdManager` |
+| `src/sky.js`, `src/rain.js`, `src/lamps.js` | `VillageSky.shader`, `Rain`, `NightLights` |
+| `src/traffic.js` | `Traffic`, `TrafficRoute`, `Vehicle` |
+| `src/vehicles.js`, `src/solids.js` | `VehicleManager`, `VehicleRenderer`, `VehicleFleet`, `VehicleLights`, `VehicleCrews`, `VehicleBlock` |
+| `src/people.js` | `PeopleManager`, `Crowd`, `FigureShapes` |
+| `src/sounds.js`, `src/footShadows.js` (when a step sounds) | `AudioManager`, `EngineVoice`, `Limiter`, `Footsteps` |
+| `src/world.js` (the flags of the temples) | `Flag.shader` |
 
-Vehicles, people and sounds exist only in the preview so far. Their numbers for Unity are ready in `Assets/Maps/panwadi_map.json` ("traffic") and `Assets/Settings/soundscape.json`.
+Shapes and many numbers exist only once, in `Assets` of the Unity project: `panwadi_map.json`, `daylight.json`, `soundscape.json` and the files of birds, vehicles and people. [Test-tools](../Test-tools/README.md) has scripts that compare the traffic and the sounds of both sides.
 
-Only the preview has the village map (`src/villageMap.js`) and the short cuts in the pause menu, the automatic picture quality (`src/picture.js`), the ground, lanes and village roads coloured by the satellite picture, the simpler ground far away, the shining water, leaves that vanish right in front of the camera, the grain on walls close to the camera, the soft dark spots under his shoes (`src/footShadows.js`), and the mirrored ground and trees beyond the edge of the map.
+Only the preview has the village map (`src/villageMap.js`) and the short cuts in the pause menu, the automatic picture quality (`src/picture.js`), the ground, lanes and village roads coloured by the satellite picture, the simpler ground far away, the shining water, wet ground and puddles, leaves that vanish right in front of the camera, the grain on walls close to the camera, the soft dark spots under his shoes (`src/footShadows.js`), and the mirrored ground and trees beyond the edge of the map. What both have, but not in the same way, is in the [Unity notes](../PanwadiHomecoming/Documentation/UNITY_NOTES_0.7.md#differences-from-the-preview).
 
 ## Test it
 

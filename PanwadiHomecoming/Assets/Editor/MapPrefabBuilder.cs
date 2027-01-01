@@ -60,6 +60,7 @@ namespace Panwadi.EditorTools
                 BuildTemples(map, land, Group("Temples", root.transform));
                 NightLightBuilder.Build(map, houses, land, Group("NightLights", root.transform));
                 root.AddComponent<BirdPerches>().SetUp(Perches.ToArray());
+                AddSoundSpots(map, houses, root);
                 BuildLandmarks(map, land, Group("Landmarks", root.transform));
                 BuildEdges(map.Bounds, Group("MapEdges", root.transform));
             }
@@ -854,6 +855,15 @@ namespace Panwadi.EditorTools
             trunk.height = TrunkTop;
             trunk.center = Vector3.up * (TrunkTop * 0.5f);
             return EditorAssets.SaveAsPrefab(root, $"{TreeFolder}/Tree_{shape.Name}.prefab");
+        }
+
+        /// <summary>Birds call from the trees, dogs bark between the houses, and bells ring in the temples. A small shrine has no bell.</summary>
+        static void AddSoundSpots(MapSource map, House[] houses, GameObject root)
+        {
+            var trees = new Vector2[map.trees.Length / 4];
+            for (int i = 0; i < trees.Length; i++) trees[i] = new Vector2(map.trees[i * 4], map.trees[i * 4 + 1]);
+            MapSource.Temple[] temples = System.Array.FindAll(map.temples, temple => temple.kind != TempleMesh.Wayside);
+            root.AddComponent<SoundSpots>().SetUp(trees, System.Array.ConvertAll(houses, house => Polygon.Centre(house.Outline)), System.Array.ConvertAll(temples, temple => new Vector2(temple.x, temple.z)));
         }
 
         static void BuildLandmarks(MapSource map, LandUse land, Transform parent)

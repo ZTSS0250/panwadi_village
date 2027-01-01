@@ -1,9 +1,22 @@
 // Runs the map builder of the Unity project outside Unity and checks the shapes it makes: node harness.mjs <libraries folder> <PanwadiHomecoming folder> <temporary folder>
-import fs from 'fs'; import path from 'path'; import { spawnSync } from 'child_process';
-const [refs, project, scratch] = process.argv.slice(2); const fw = 'C:/Windows/Microsoft.NET/Framework64/v4.0.30319/'; const E = project + '/Assets/Editor/';
-const src = ['Shim.cs', 'Program.cs'].map(f => path.join(import.meta.dirname, f)).concat(fs.readdirSync(E + 'Geometry').filter(f => f.endsWith('.cs')).map(f => E + 'Geometry/' + f), ['LandUse.cs', 'MapSource.cs', 'MapPrefabBuilder.cs'].map(f => E + f), project + '/Assets/Scripts/Map/MapDefinition.cs');
-for (const d of ['harness', 'view/dump']) fs.mkdirSync(`${scratch}/${d}`, { recursive: true });
-const exe = scratch + '/harness/harness.exe', rsp = scratch + '/harness/h.rsp';
-fs.writeFileSync(rsp, ['-nostdlib+ -nologo -langversion:9.0 -target:exe -optimize+ -nowarn:0649,0169,0414', '-out:"' + exe + '"', ...['mscorlib', 'System', 'System.Core', 'System.Web.Extensions'].map(n => '-r:"' + fw + n + '.dll"'), ...src.map(s => '"' + s + '"')].join('\n'));
-let r = spawnSync(refs + '/roslyn/x/tasks/net472/csc.exe', ['-noconfig', '@' + rsp], { encoding: 'utf8' }); console.log(r.stdout.replace(/^.*[\\/](?=[^\\/]+\.cs)/gm, '')); if (r.status) process.exit(1);
-r = spawnSync(exe, [project, scratch + '/view/dump'], { encoding: 'utf8', timeout: 60000 }); console.log(r.stdout, r.stderr);
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const [refs, project, scratch] = process.argv.slice(2), here = import.meta.dirname, editor = path.join(project, 'Assets/Editor');
+// The stand-ins for Unity are those of the phone preview, which runs the same builder.
+const sources = [path.join(here, 'Program.cs'), path.join(here, '../../PhonePreview/tools/export/EngineStandIns.cs'),
+  ...fs.readdirSync(path.join(editor, 'Geometry')).filter(name => name.endsWith('.cs')).map(name => path.join(editor, 'Geometry', name)),
+  ...['LandUse.cs', 'MapSource.cs', 'MapPrefabBuilder.cs', 'NightLightBuilder.cs'].map(name => path.join(editor, name)), path.join(project, 'Assets/Scripts/Map/MapDefinition.cs')];
+const libraries = ['mscorlib', 'System', 'System.Core', 'System.Web.Extensions'].map(name => `-r:C:/Windows/Microsoft.NET/Framework64/v4.0.30319/${name}.dll`);
+const program = path.join(scratch, 'geometry.exe');
+fs.mkdirSync(scratch, { recursive: true });
+run(path.join(refs, 'roslyn/x/tasks/net472/csc.exe'), ['-noconfig', '-nologo', '-nostdlib+', '-langversion:9.0', '-optimize+', '-nowarn:0649,0169,0414', `-out:${program}`, ...libraries, ...sources]);
+run(program, [project]);
+
+function run(file, args) {
+  const { status, stdout, stderr, error } = spawnSync(file, args, { encoding: 'utf8' });
+  const text = `${stdout || ''}${stderr || ''}`.trim();
+  if (text) console.log(text);
+  if (error || status !== 0) process.exit(1);
+}

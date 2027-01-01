@@ -10,11 +10,28 @@ namespace Panwadi.EditorTools
     static class NightLightBuilder
     {
         /// <summary>A lamp that burns all night.</summary>
-        public struct Lamp
+        public readonly struct Lamp
         {
-            public Vector3 Position;
+            // Most lamps hang about so high above the ground, as a share of their reach, and the ground right below gets so much light.
+            const float HeightShare = 0.45f, StrengthBelow = 0.665f;
+
+            public readonly Vector3 Position;
             /// <summary>So many metres around it are lit.</summary>
-            public float Reach;
+            public readonly float Reach;
+            /// <summary>Where Unity's light stands, and how much light arrives one metre away from it.</summary>
+            public readonly Vector3 LightPosition;
+            public readonly float Strength;
+
+            /// <summary>A lamp that hangs in the open, with the light right in it.</summary>
+            public Lamp(Vector3 position, float reach) : this(position, reach, position, StrengthBelow * (reach * HeightShare) * (reach * HeightShare)) { }
+
+            public Lamp(Vector3 position, float reach, Vector3 lightPosition, float strength)
+            {
+                Position = position;
+                Reach = reach;
+                LightPosition = lightPosition;
+                Strength = strength;
+            }
         }
 
         public const float StreetReach = 14f, DoorReach = 5.5f;
@@ -33,7 +50,7 @@ namespace Panwadi.EditorTools
             Lamps.Clear();
             MeshBuffer holders = new MeshBuffer(), glass = new MeshBuffer();
             AppendStreetLamps(holders, glass, map, land);
-            foreach (House house in houses) AppendDoorLamp(holders, glass, house);
+            foreach (House house in houses) AppendDoorLamp(holders, glass, house, houses);
             foreach (MapPrefabBuilder.PlacedTemple temple in MapPrefabBuilder.Temples) AppendTempleLamps(glass, temple);
             MapPrefabBuilder.AddFlat("Lamps_holders", parent, holders, ArtAssets.Steel, false);
             MeshRenderer lampGlass = MapPrefabBuilder.AddFlat("Lamps_glass", parent, glass, ArtAssets.LampGlass, false);
@@ -48,9 +65,12 @@ namespace Panwadi.EditorTools
                 }
 
                 windows[group] = MapPrefabBuilder.AddFlat($"Windows_lit_{group}", parent, mesh, ArtAssets.WindowLight, false);
+                // It is day in the editor. NightLights lights them in the running game.
+                windows[group].enabled = false;
             }
 
-            parent.gameObject.AddComponent<NightLights>().SetUp(Lamps.ConvertAll(lamp => lamp.Position).ToArray(), Lamps.ConvertAll(lamp => lamp.Reach).ToArray(), lampGlass, windows);
+            parent.gameObject.AddComponent<NightLights>().SetUp(Lamps.ConvertAll(lamp => lamp.Position).ToArray(), Lamps.ConvertAll(lamp => lamp.Reach).ToArray(),
+                Lamps.ConvertAll(lamp => lamp.LightPosition).ToArray(), Lamps.ConvertAll(lamp => lamp.Strength).ToArray(), lampGlass, windows);
         }
 
         /// <summary>A lamp on an arm that reaches out over the lane.</summary>
@@ -82,14 +102,17 @@ namespace Panwadi.EditorTools
                 holders.AddBox(foot + half, across * 0.022f, up * 0.022f, half);
                 holders.AddBox(end + half.normalized * 0.2f, across * 0.085f, up * 0.03f, half.normalized * 0.24f);
                 glass.AddBox(end + half.normalized * 0.22f - up * 0.036f, across * 0.06f, up * 0.008f, half.normalized * 0.17f);
-                Lamps.Add(new Lamp { Position = end + half.normalized * 0.22f - up * 0.06f, Reach = StreetReach });
+                Lamps.Add(new Lamp(end + half.normalized * 0.22f - up * 0.06f, StreetReach));
             }
         }
 
-        /// <summary>A bare bulb on the wall above the door.</summary>
-        static void AppendDoorLamp(MeshBuffer holders, MeshBuffer glass, House house)
+        /// <summary>
+        /// A bare bulb on the wall above the door. Unity's light stands further out, because so close to the wall it would turn the wall white.
+        /// For the same reason it hangs lower than the bulb if there is a balcony above the door.
+        /// </summary>
+        static void AppendDoorLamp(MeshBuffer holders, MeshBuffer glass, House house, House[] houses)
         {
-            const float share = 0.4f, highest = 2.5f, belowEaves = 0.16f, away = 0.11f;
+            const float share = 0.4f, highest = 2.5f, belowEaves = 0.16f, away = 0.11f, belowBalcony = 0.5f, strengthOnWall = 1.25f;
             if (house.Front < 0 || house.Chance(42) > share) return;
 
             Vector2 outwards = house.Outwards(house.Front);
@@ -98,7 +121,25 @@ namespace Panwadi.EditorTools
             Vector3 right = new Vector3(outwards.y, 0f, -outwards.x), forward = new Vector3(outwards.x, 0f, outwards.y);
             holders.AddBox(bulb - forward * (away * 0.5f) + Vector3.up * 0.06f, right * 0.03f, Vector3.up * 0.022f, forward * (away * 0.5f));
             glass.AddBox(bulb, right * 0.032f, Vector3.up * 0.045f, forward * 0.032f);
-            Lamps.Add(new Lamp { Position = bulb + forward * 0.05f, Reach = DoorReach });
+            float room = RoomForLight(house, houses);
+            Vector3 light = BuildingMesh.Lift(house.Doorway + outwards * room, house.Floor + height - (house.HasBalcony ? belowBalcony : 0f));
+            Lamps.Add(new Lamp(bulb + forward * 0.05f, DoorReach, light, strengthOnWall * room * room));
+        }
+
+        /// <summary>Metres between the wall with the door and the light: no other wall is closer to the light. Where a wall stands opposite the door, that is half of the way there.</summary>
+        static float RoomForLight(House house, House[] houses)
+        {
+            const float most = 1.2f, mostBelowBalcony = 0.7f, least = 0.3f, step = 0.05f, same = 0.01f;
+            Vector2 outwards = house.Outwards(house.Front);
+            float room = house.HasBalcony ? mostBelowBalcony : most;
+            while (room > least && System.Array.Exists(houses, IsCloser)) room -= step;
+            return room;
+
+            bool IsCloser(House other)
+            {
+                Vector2 light = house.Doorway + outwards * room;
+                return (Polygon.Nearest(other.Outline, light) - light).magnitude < room - same;
+            }
         }
 
         /// <summary>The bulbs and oil lamps that belong to a temple. MapPrefabBuilder has built the temples before.</summary>
@@ -108,7 +149,7 @@ namespace Panwadi.EditorTools
             int first = glass.Vertices.Count;
             for (int i = 0; i < own.Vertices.Count; i++) glass.AddVertex(temple.ToMap(own.Vertices[i]), temple.Turn(own.Normals[i]), own.Uvs[i]);
             foreach (int corner in own.Triangles) glass.Triangles.Add(first + corner);
-            foreach (Lamp lamp in temple.Mesh.Lamps) Lamps.Add(new Lamp { Position = temple.ToMap(lamp.Position), Reach = lamp.Reach });
+            foreach (Lamp lamp in temple.Mesh.Lamps) Lamps.Add(new Lamp(temple.ToMap(lamp.Position), lamp.Reach, temple.ToMap(lamp.LightPosition), lamp.Strength));
         }
 
         /// <summary>Pictures of the light, a little in front of the painted windows.</summary>

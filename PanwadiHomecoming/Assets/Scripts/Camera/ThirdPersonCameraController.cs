@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -19,9 +20,15 @@ namespace Panwadi
         Vector3 pivot;
         Vector3 pivotVelocity;
         Renderer[] targetRenderers;
+        // How each of them casts its shadow while he is seen.
+        ShadowCastingMode[] targetShadows;
         bool targetHidden;
 
-        void Awake() => targetRenderers = target.GetComponentsInChildren<Renderer>();
+        void Awake()
+        {
+            targetRenderers = target.GetComponentsInChildren<Renderer>();
+            targetShadows = Array.ConvertAll(targetRenderers, part => part.shadowCastingMode);
+        }
 
         /// <summary>Places the camera directly behind the target without any smoothing.</summary>
         public void SnapBehindTarget()
@@ -85,7 +92,7 @@ namespace Panwadi
             if (hide == targetHidden) return;
 
             targetHidden = hide;
-            foreach (Renderer part in targetRenderers) part.shadowCastingMode = hide ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            for (int i = 0; i < targetRenderers.Length; i++) targetRenderers[i].shadowCastingMode = hide ? ShadowCastingMode.ShadowsOnly : targetShadows[i];
         }
     }
 }

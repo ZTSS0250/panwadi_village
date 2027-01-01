@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Panwadi.EditorTools
 {
-    /// <summary>Contents of Assets/Maps/panwadi_map.json. Field names must match Tools/map/build-map.mjs.</summary>
+    /// <summary>Contents of Assets/Maps/panwadi_map.json, except for the part "traffic": TrafficPlanBuilder reads that. Field names must match Tools/map/build-map.mjs.</summary>
     [Serializable]
     sealed class MapSource
     {

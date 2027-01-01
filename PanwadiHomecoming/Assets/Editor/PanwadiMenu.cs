@@ -24,10 +24,11 @@ namespace Panwadi.EditorTools
             ProjectConfigurator.ConfigurePlayer();
             ProjectConfigurator.ConfigureRendering();
             ArtAssets.ConfigureTextures();
+            SoundAssets.ConfigureRecordings();
 
             // The builders assemble prefabs in the open scene, so work in an empty one.
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            MapPrefabBuilder.Build();
+            RebuildMap();
             PlayerPrefabBuilder.Build();
             HudPrefabBuilder.Build();
             SceneBuilder.BuildAll();
@@ -51,7 +52,11 @@ namespace Panwadi.EditorTools
 
         /// <summary>Run after "node Tools/map/build-map.mjs" to bring new map data into the game.</summary>
         [MenuItem("Panwadi/Rebuild Map From Data", priority = 1)]
-        public static void RebuildMap() => MapPrefabBuilder.Build();
+        public static void RebuildMap()
+        {
+            MapPrefabBuilder.Build();
+            TrafficPlanBuilder.Build();
+        }
 
         [MenuItem("Panwadi/Build Android APK", priority = 20)]
         public static void BuildApk()

@@ -12,7 +12,7 @@ const SharpestTurn = (150 * Math.PI) / 180;
 // Metres between the middles of two vehicles that pass each other: with room to move over, and at the very least.
 const NeededToPass = 2.55, Narrowest = 1.7;
 const RoomToWait = 14; // metres of road that a tractor with its trolley needs to wait for others
-const RoomEvery = 4; // metres. Keep in step with traffic.js and TrafficManager.cs.
+const RoomEvery = 4; // metres. Keep in step with traffic.js and TrafficRoute.cs.
 const Beside = 2.9; // metres between two lines, closer than that vehicles touch
 /** Usual speed in metres per second. */
 const Speeds = { trunk: 17, tertiary: 10, unclassified: 7, track: 4, lane: 4.2 };

@@ -519,14 +519,14 @@ namespace Panwadi
         /// <summary>A free spot on the ground ahead of the player, where he can see it.</summary>
         bool FindOpenGround(out Vector3 spot)
         {
-            // The railway bank is the highest kind of ground. What stands higher above the terrain is a roof or a vehicle.
+            // The railway bank is the highest kind of ground. What stands higher above the terrain is a roof.
             const float mostUpOrDown = 2f, highestBank = 0.6f;
             spot = default;
             float heading = player.eulerAngles.y * Mathf.Deg2Rad;
             for (int i = 0; i < 20; i++)
             {
                 Vector3 above = playerSpot + Direction(heading + Random.Range(-0.8f, 0.8f)) * Between(FeedNear) + Vector3.up * AboveRoofs;
-                if (!Physics.Raycast(above, Vector3.down, out RaycastHit hit, AboveRoofs + mostUpOrDown, solids, QueryTriggerInteraction.Ignore)) continue;
+                if (!Physics.Raycast(above, Vector3.down, out RaycastHit hit, AboveRoofs + mostUpOrDown, solids & VehicleManager.AllButVehicles, QueryTriggerInteraction.Ignore)) continue;
 
                 spot = hit.point;
                 if (hit.distance > AboveRoofs - mostUpOrDown && spot.y - GroundHeight(spot) < highestBank && IsFree(spot) && IsInSight(spot)) return true;
@@ -553,9 +553,9 @@ namespace Panwadi
             return Physics.Linecast(knee, knee + way, solids, QueryTriggerInteraction.Ignore) ? spot : OnGround(spot + way);
         }
 
-        /// <summary>The same place at the height of the ground, or of the road that covers it.</summary>
+        /// <summary>The same place at the height of the ground, or of the road that covers it. The roof of a vehicle that passes is no ground.</summary>
         Vector3 OnGround(Vector3 place) =>
-            Physics.Raycast(place + Vector3.up, Vector3.down, out RaycastHit hit, 3f, solids, QueryTriggerInteraction.Ignore) ? hit.point : place;
+            Physics.Raycast(place + Vector3.up, Vector3.down, out RaycastHit hit, 3f, solids & VehicleManager.AllButVehicles, QueryTriggerInteraction.Ignore) ? hit.point : place;
 
         /// <summary>Height of the bare terrain. Roads are only a little higher.</summary>
         float GroundHeight(Vector3 spot) => ground.transform.position.y + ground.SampleHeight(spot);

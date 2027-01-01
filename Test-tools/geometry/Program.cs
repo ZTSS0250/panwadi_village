@@ -1,21 +1,25 @@
 using System; using System.Collections.Generic; using System.Diagnostics; using System.IO; using System.Linq; using UnityEngine; using Panwadi; using Panwadi.EditorTools;
 static class Program {
   static int failed;
+  /// <summary>Normals of round shapes are smoothed, so at a sharp neck they lean a little more than 90 degrees away from the triangle. A triangle that is turned round gives about -1.</summary>
+  const double RoundedOff = -0.05;
+  /// <summary>The places in the map file, as latitude and longitude and in metres.</summary>
+  sealed class Places { public sealed class Mark { public double lat = 0, lon = 0; public float x = 0, z = 0; } public Mark[] landmarks = null; }
   static void Check(bool ok, string what) { Console.WriteLine((ok ? "PASS  " : "FAIL  ") + what); if (!ok) failed++; }
   static Vector3 World(Transform t, Vector3 p, bool direction = false) { for (; t != null; t = t.parent) { double a = t.localRotation.yaw * Math.PI / 180, s = Math.Sin(a), c = Math.Cos(a); p = new Vector3((float)(p.x * c + p.z * s), p.y, (float)(p.z * c - p.x * s)); if (!direction) p += t.localPosition; } return p; }
   static float Gap(List<Vector2> l, Vector2 p, bool closed) { float best = float.MaxValue; int n = closed ? l.Count : l.Count - 1; for (int i = 0; i < n; i++) { Vector2 a = l[i], d = l[(i + 1) % l.Count] - a; float t = Mathf.Clamp01(Vector2.Dot(p - a, d) / Math.Max(d.sqrMagnitude, 1e-9f)); best = Math.Min(best, (p - a - d * t).magnitude); } return best; }
   static int Main(string[] args) {
-    Directory.SetCurrentDirectory(args[0]); string dump = args[1]; var watch = Stopwatch.StartNew();
+    Directory.SetCurrentDirectory(args[0]); var watch = Stopwatch.StartNew();
     MapPrefabBuilder.Build(); Console.WriteLine("map built in " + watch.Elapsed.TotalSeconds.ToString("F1") + " s");
     var map = MapSource.Load("Assets/Maps/panwadi_map.json"); var land = new LandUse(map); var def = EditorAssets.Definition;
     var items = GameObject.All.Where(g => g.GetComponent<MeshFilter>() != null && !g.name.EndsWith("_Shadow")).ToList();
 
-    long tris = 0, nearTris = 0; int wrong = 0, flat = 0, bad = 0;
+    long tris = 0, nearTris = 0; int wrong = 0, flat = 0, bad = 0; double widest = 1;
     foreach (var g in items) { var m = g.GetComponent<MeshFilter>().sharedMesh; tris += m.t.Count / 3; if (!g.name.EndsWith("_Far")) nearTris += m.t.Count / 3; int w = 0, f = 0;
       if (m.v.Any(p => float.IsNaN(p.x + p.y + p.z) || float.IsInfinity(p.x + p.y + p.z)) || m.v.Count != m.n.Count || m.v.Count != m.uv.Count || m.t.Any(i => i < 0 || i >= m.v.Count)) bad++;
-      bool leaves = g.name.StartsWith("Tree_"); for (int i = 0; i < m.t.Count; i += 3) { var c = Vector3.Cross(m.v[m.t[i + 1]] - m.v[m.t[i]], m.v[m.t[i + 2]] - m.v[m.t[i]]); if (c.magnitude < 1e-6f) f++; else if (!leaves && Vector3.Dot(c, m.n[m.t[i]] + m.n[m.t[i + 1]] + m.n[m.t[i + 2]]) <= 0) { w++; Console.WriteLine("      reversed in " + g.name + " near " + m.v[m.t[i]].x.ToString("F1") + "," + m.v[m.t[i]].z.ToString("F1") + " height " + m.v[m.t[i]].y.ToString("F2") + ", " + c.magnitude.ToString("F4") + " m2 x 2"); } }
+      bool leaves = g.name.StartsWith("Tree_") || g.name.StartsWith("Temple_leaves_"); for (int i = 0; i < m.t.Count; i += 3) { var c = Vector3.Cross(m.v[m.t[i + 1]] - m.v[m.t[i]], m.v[m.t[i + 2]] - m.v[m.t[i]]); if (c.magnitude < 1e-6f) { f++; continue; } if (leaves) continue; Vector3 n = m.n[m.t[i]] + m.n[m.t[i + 1]] + m.n[m.t[i + 2]]; double same = Vector3.Dot(c, n) / (c.magnitude * Math.Max(n.magnitude, 1e-6f)); widest = Math.Min(widest, same); if (same > RoundedOff) continue; if (w++ < 5) Console.WriteLine("      reversed in " + g.name + " near " + m.v[m.t[i]].x.ToString("F1") + "," + m.v[m.t[i]].z.ToString("F1") + " height " + m.v[m.t[i]].y.ToString("F2") + ", " + (c.magnitude / 2).ToString("F4") + " m2"); }
       if (w + f > 0) Console.WriteLine("      " + g.name + ": " + w + " reversed, " + f + " degenerate of " + m.t.Count / 3); wrong += w; flat += f; }
-    Check(bad == 0, "all " + items.Count + " meshes have finite, consistent vertex data"); Check(wrong == 0, "every triangle faces the way its normal says (" + wrong + " reversed)"); Check(flat == 0, "no degenerate triangles (" + flat + ")");
+    Check(bad == 0, "all " + items.Count + " meshes have finite, consistent vertex data"); Check(wrong == 0, "every triangle faces the way its normal says (" + wrong + " reversed, the widest angle of a rounded edge " + (Math.Acos(widest) * 180 / Math.PI).ToString("F0") + " degrees)"); Check(flat == 0, "no degenerate triangles (" + flat + ")");
     Console.WriteLine("      triangles: " + nearTris + " at full detail, largest mesh " + items.Max(g => g.GetComponent<MeshFilter>().sharedMesh.t.Count / 3) + ", trees " + TerrainData.Last.trees.Length + " (" + string.Join(", ", TerrainData.Last.treePrototypes.Select((t, k) => t.prefab.name + " " + TerrainData.Last.trees.Count(o => o.prototypeIndex == k) + " x " + items.Where(i => i.name.StartsWith(t.prefab.name + "_")).Select(i => i.GetComponent<MeshFilter>().sharedMesh.t.Count / 3).Aggregate("", (a, b) => a + "/" + b))) + "), house chunks " + GameObject.All.Count(g => g.GetComponent<LODGroup>() != null));
 
     var houses = map.buildings.Select(b => new House(b, land)).ToArray(); Console.WriteLine("      " + houses.Count(h => h.FloorHeight > 3.2f) + " houses are taller because of the slope, up to " + houses.Max(h => h.FloorHeight).ToString("F2") + " m a floor");
@@ -88,12 +92,13 @@ static class Program {
       Check(room > 2.85f, "headroom in the underpass: " + room.ToString("F2") + " m, ramps up to " + ramp0.ToString("P1"));
       float hang = 0, gone = 0, mast = float.MaxValue; for (int i = 1; i < rail.Count; i++) { float len = (rail[i] - rail[i - 1]).magnitude; for (float d = 0; d < len; d += 0.5f) { var p = Vector2.Lerp(rail[i - 1], rail[i], d / len); float away = (p - m).magnitude; if (away < 30 && away > pass.width / 2 + 0.5f + 8f - 0.3f) hang = Math.Max(hang, land.TrackHeight(p.x, p.y) - land.GroundHeight(p.x, p.y)); if (Math.Abs((gone + d) % 55 - 27.5f) < 0.3f) mast = Math.Min(mast, away); } gone += len; }
       Check(hang < 0.24f, "the railway bank carries the track up to the underpass (gap below the ballast at most " + hang.ToString("F2") + " m)"); Check(mast > 6, "no mast stands in the underpass (nearest " + mast.ToString("F0") + " m away)");
-      float near = map.buildings.Min(b => MapSource.ToPoints(b.points).Min(p => Gap(l, p, false))); Console.WriteLine("      nearest house to the underpass road: " + near.ToString("F1") + " m from its middle"); }
+      float near = map.buildings.Min((MapSource.Building b) => MapSource.ToPoints(b.points).Min((Vector2 p) => Gap(l, p, false))); Console.WriteLine("      nearest house to the underpass road: " + near.ToString("F1") + " m from its middle"); }
     { var pitch = new Dictionary<string, double>(); var steepAt = new Dictionary<string, string>(); steepAt["railway"] = ""; foreach (var r in map.roads) { var l = MapSource.ToPoints(r.points); string kind = r.IsHighway ? "highway" : r.IsLane ? "lane" : "road"; for (int i = 1; i < l.Count; i++) { float len = (l[i] - l[i - 1]).magnitude; for (float d = 0; d + 4 <= len; d += 4) { var a = Vector2.Lerp(l[i - 1], l[i], d / len); var b = Vector2.Lerp(l[i - 1], l[i], (d + 4) / len); double g0 = Math.Abs(land.SurfaceHeight(b.x, b.y) - land.SurfaceHeight(a.x, a.y)) / 4; if (!pitch.ContainsKey(kind) || pitch[kind] < g0) { pitch[kind] = g0; steepAt[kind] = a.x.ToString("F0") + "," + a.y.ToString("F0"); } } } } foreach (var r in map.railways) { var l = MapSource.ToPoints(r.points); for (int i = 1; i < l.Count; i++) { float len = (l[i] - l[i - 1]).magnitude; for (float d = 0; d + 4 <= len; d += 4) { var a = Vector2.Lerp(l[i - 1], l[i], d / len); var b = Vector2.Lerp(l[i - 1], l[i], (d + 4) / len); double g0 = Math.Abs(land.TrackHeight(b.x, b.y) - land.TrackHeight(a.x, a.y)) / 4; if (!pitch.ContainsKey("railway") || pitch["railway"] < g0) pitch["railway"] = g0; } } } Console.WriteLine("      steepest: " + string.Join(", ", pitch.Select(p => p.Key + " " + p.Value.ToString("P1") + " at " + steepAt[p.Key]))); Check(pitch["highway"] < 0.05 && pitch["railway"] < 0.025 && pitch["road"] < 0.18 && pitch["lane"] < 0.3, "roads and rails are not too steep"); }
 
-    MapLandmark stop; Check(def.TryGetLandmark("bus_stop", out stop), "bus stop landmark is present"); var at = def.ToWorld(23.5056218, 76.4029542); Check(Math.Abs(at.x - stop.position.x) < 0.05 && Math.Abs(at.z - stop.position.y) < 0.05, "Unity and the map tool agree on coordinates (" + at.x.ToString("F2") + "," + at.z.ToString("F2") + ")");
+    MapLandmark stop; Check(def.TryGetLandmark("bus_stop", out stop), "bus stop landmark is present"); var at = new Vector3(stop.position.x, 0, stop.position.y);
+    var marks = JsonUtility.FromJson<Places>(File.ReadAllText("Assets/Maps/panwadi_map.json")).landmarks; float off = marks.Max(m => { var w = def.ToWorld(m.lat, m.lon); return Math.Max(Math.Abs(w.x - m.x), Math.Abs(w.z - m.z)); }); Check(off < 0.05, "Unity and the map tool agree on coordinates (" + marks.Length + " places, at most " + off.ToString("F2") + " m apart)");
     double la, lo2; def.ToGeographic(new Vector3(500, 0, -700), out la, out lo2); var back = def.ToWorld(la, lo2); Check(Math.Abs(back.x - 500) < 0.05 && Math.Abs(back.z + 700) < 0.05, "coordinate conversion works both ways"); Console.WriteLine("      " + def.Describe(at));
-    double ang = stop.headingDegrees * Math.PI / 180; var arrive = new Vector2(stop.position.x + 3.5f * (float)Math.Sin(ang), stop.position.y + 3.5f * (float)Math.Cos(ang)); float nearestHouse = map.buildings.Min(b => MapSource.ToPoints(b.points).Min(p => (p - arrive).magnitude)); Check(nearestHouse > 3 && Math.Abs(land.GroundHeight(arrive.x, arrive.y) - land.GroundHeight(stop.position.x, stop.position.y)) < 0.05, "arrival point is on level ground, " + nearestHouse.ToString("F0") + " m from the nearest house");
+    double ang = stop.headingDegrees * Math.PI / 180; var arrive = new Vector2(stop.position.x + 3.5f * (float)Math.Sin(ang), stop.position.y + 3.5f * (float)Math.Cos(ang)); float nearestHouse = map.buildings.Min((MapSource.Building b) => MapSource.ToPoints(b.points).Min((Vector2 p) => (p - arrive).magnitude)); Check(nearestHouse > 3 && Math.Abs(land.GroundHeight(arrive.x, arrive.y) - land.GroundHeight(stop.position.x, stop.position.y)) < 0.05, "arrival point is on level ground, " + nearestHouse.ToString("F0") + " m from the nearest house");
 
     float kerb = map.roads.Min(r => Gap(MapSource.ToPoints(r.points), arrive, false) - r.width / 2); Check(kerb > 0.95f, "arrival point is off the road and its shoulder (" + kerb.ToString("F2") + " m to the tarmac)");
     var where0 = new Dictionary<string, int>(); double steep = 0; int cliffs = 0; string cliffAt = ""; for (int r = 1; r < 1025; r++) for (int c = 1; c < 1025; c++) { double dx = (h2[r, c] - h2[r, c - 1]) * TerrainData.Last.size.y / 2.0, dy = (h2[r, c] - h2[r - 1, c]) * TerrainData.Last.size.y / 2.0, g1 = Math.Sqrt(dx * dx + dy * dy); if (g1 > 1) { cliffs++; string cell0 = Math.Floor((map.minX + c * 2) / 30) * 30 + "," + Math.Floor((map.minZ + r * 2) / 30) * 30; where0.TryGetValue(cell0, out int old0); where0[cell0] = old0 + 1; } if (g1 > steep) { steep = g1; cliffAt = (map.minX + c * 2) + "," + (map.minZ + r * 2); } } double degrees = Math.Atan(steep) * 180 / Math.PI; Console.WriteLine("      " + cliffs + " spots of 2 m steeper than 45 degrees, steepest at " + cliffAt); Console.WriteLine("      " + string.Join("  ", where0.OrderByDescending(w => w.Value).Take(25).Select(w => w.Key + ":" + w.Value))); /* banks below single houses at the edge of the old mound, looked at in pictures */ Check(cliffs < 60, "hardly any slope is too steep to climb (" + cliffs + " spots, steepest " + degrees.ToString("F0") + " degrees)");
@@ -123,5 +128,120 @@ static class Program {
         if (b.door.Length == 2) { var w0 = houses[h].Start(houses[h].Front); var dir = (houses[h].End(houses[h].Front) - w0).normalized; float along0 = Vector2.Dot(new Vector2(b.door[0], b.door[1]) - w0, dir), away = Math.Abs(Mathf.Clamp(along0, 0, houses[h].Length(houses[h].Front)) - Vector2.Dot(mid - w0, dir)); if (away > 2f) far++; farthest = Math.Max(farthest, away); } }
       if (doors == 0) none++; if (doors > 1) several++; }
     Check(turned == 0, "outlines are clockwise, so the list of open walls fits (" + turned + " turned)"); Check(several == 0, "no house has more than one front door (" + several + ")"); Check(blocked < 8, blocked + " front doors open against the next house" + where); Check(none < all.Count * 0.1, none + " houses have no wall with room for a door"); Check(far < 5, "front doors are where the lane finder put them (" + far + " more than 2 m along the wall, at most " + farthest.ToString("F1") + " m)");
+    CheckLamps(houses, land);
+    CheckTemples(map, houses, land);
+    // What the map builder hands to the scripts of the game.
+    var spots0 = Only<SoundSpots>(); int bells = map.temples.Count(t => t.kind != TempleMesh.Wayside); Check(spots0.trees.Length == map.trees.Length / 4 && spots0.houses.Length == map.buildings.Length && spots0.temples.Length == bells, "sounds can come from " + spots0.trees.Length + " trees, " + spots0.houses.Length + " houses and " + spots0.temples.Length + " temples with a bell");
+    var perches = Only<BirdPerches>().spots; int close = perches.Count(p => p.y - land.GroundHeight(p.x, p.z) < 2f); Check(perches.Length > 500 && close == 0, "birds can sit in " + perches.Length + " places high above the ground (" + close + " below 2 m)");
     Console.WriteLine("      floors 1/2/3: " + string.Join("/", new[] { 1, 2, 3 }.Select(n => map.buildings.Count(b => b.floors == n))));
-    Console.WriteLine(failed == 0 ? "ALL CHECKS PASSED" : failed + " CHECKS FAILED"); return failed; } }
+    Console.WriteLine(failed == 0 ? "ALL CHECKS PASSED" : failed + " CHECKS FAILED"); return failed; }
+
+  static T Only<T>() where T : Component, new() => GameObject.All.Select(item => item.GetComponent<T>()).Single(part => part != null);
+
+  /// <summary>Unity's lights get 1 divided by the square of the distance weaker. Where more than about 1.3 of the light arrives, a white wall loses its texture.</summary>
+  static void CheckLamps(House[] houses, LandUse land)
+  {
+    var lights = Only<NightLights>();
+    int count = lights.positions.Length;
+    Check(count > 0 && new[] { lights.reaches.Length, lights.lightPositions.Length, lights.strengths.Length }.All(length => length == count), "each of the " + count + " lamps has its light");
+    Check(lights.windows.Length == NightLightBuilder.WindowGroups && lights.windows.All(window => !window.enabled), "the windows are dark in the editor, where it is day");
+
+    foreach (bool isDoor in new[] { true, false })
+    {
+      int lamps = 0, tooBright = 0;
+      float most = 0f, darkest = float.MaxValue;
+      for (int i = 0; i < count; i++)
+      {
+        float reach = lights.reaches[i];
+        if (reach != (isDoor ? NightLightBuilder.DoorReach : NightLightBuilder.StreetReach)) continue;
+
+        Vector3 light = lights.lightPositions[i];
+        float brightest = houses.Where(house => (Polygon.Nearest(house.Outline, new Vector2(light.x, light.z)) - new Vector2(light.x, light.z)).magnitude < reach).Select(house => BrightestSpot(house, light, lights.strengths[i])).DefaultIfEmpty(0f).Max();
+        float above = light.y - land.SurfaceHeight(light.x, light.z);
+        lamps++;
+        most = Math.Max(most, brightest);
+        darkest = Math.Min(darkest, lights.strengths[i] / (above * above));
+        if (brightest > 1.3f) tooBright++;
+      }
+
+      if (isDoor) Check(lamps > 0 && tooBright == 0, "no bulb above a door turns a wall white (" + lamps + " bulbs, at most " + most.ToString("F2") + " on a wall, at least " + darkest.ToString("F2") + " on the ground)");
+      else Console.WriteLine("      " + tooBright + " of " + lamps + " lamps on poles make a part of a wall beside them white");
+    }
+
+    int inTemples = 0;
+    float mostInTemples = 0f;
+    foreach (var temple in MapPrefabBuilder.Temples)
+    {
+      int[] own = temple.Mesh.Lamps.Select(lamp => Array.FindIndex(lights.positions, position => (position - temple.ToMap(lamp.Position)).magnitude < 0.001f)).ToArray();
+      inTemples += own.Length;
+      mostInTemples = Math.Max(mostInTemples, BrightestSpotOfTemple(temple, own));
+    }
+
+    Check(inTemples > 0 && mostInTemples <= 1.3f, "no lamp of a temple turns a part of it white (" + inTemples + " lamps, at most " + mostInTemples.ToString("F2") + ")");
+
+    float BrightestSpot(House house, Vector3 light, float strength)
+    {
+      float best = 0f;
+      for (int wall = 0; wall < house.Outline.Count; wall++)
+      {
+        Vector2 out2 = house.Outwards(wall);
+        int pieces = Mathf.CeilToInt(house.Length(wall) / 0.25f);
+        for (int i = 0; i <= pieces; i++)
+        {
+          Vector2 spot = Vector2.Lerp(house.Start(wall), house.End(wall), (float)i / pieces);
+          for (float height = 0f; height < house.WallHeight + house.Parapet; height += 0.25f)
+          {
+            Vector3 way = light - new Vector3(spot.x, house.Floor + height, spot.y);
+            best = Math.Max(best, strength * (way.x * out2.x + way.z * out2.y) / (float)Math.Pow(way.magnitude, 3));
+          }
+        }
+      }
+
+      return best;
+    }
+
+    float BrightestSpotOfTemple(MapPrefabBuilder.PlacedTemple temple, int[] own)
+    {
+      const float step = 0.1f;
+      MeshBuffer mesh = temple.Mesh.Painted;
+      // The small shrine has no floor of its own. It stands on the platform around a tree.
+      float best = own.Max(i => LightAt(new Vector3(lights.lightPositions[i].x, temple.Place.y, lights.lightPositions[i].z), Vector3.up));
+      for (int i = 0; i < mesh.Triangles.Count; i += 3)
+      {
+        Vector3 a = temple.ToMap(mesh.Vertices[mesh.Triangles[i]]), b = temple.ToMap(mesh.Vertices[mesh.Triangles[i + 1]]), c = temple.ToMap(mesh.Vertices[mesh.Triangles[i + 2]]);
+        Vector3 normal = temple.Turn(mesh.Normals[mesh.Triangles[i]]);
+        int pieces = Mathf.CeilToInt(Math.Max((b - a).magnitude, Math.Max((c - a).magnitude, (c - b).magnitude)) / step);
+        for (int k = 0; k <= pieces; k++)
+        {
+          for (int n = 0; n <= pieces - k; n++) best = Math.Max(best, LightAt(a + (b - a) * ((float)k / pieces) + (c - a) * ((float)n / pieces), normal));
+        }
+      }
+
+      return best;
+
+      // All lamps of the temple together. They cast no shadows.
+      float LightAt(Vector3 spot, Vector3 normal) => own.Sum(i =>
+      {
+        Vector3 way = lights.lightPositions[i] - spot;
+        return lights.strengths[i] * Math.Max(0f, Vector3.Dot(way, normal)) / (float)Math.Pow(way.magnitude, 3);
+      });
+    }
+  }
+
+  static void CheckTemples(MapSource map, House[] houses, LandUse land)
+  {
+    int inHouse = 0, inRoad = 0, buried = 0;
+    foreach (var temple in MapPrefabBuilder.Temples)
+    {
+      foreach ((List<Vector2> outline, float bottom, float top) in temple.Mesh.Blocks)
+      {
+        List<Vector2> corners = outline.ConvertAll((Vector2 corner) => { Vector3 spot = temple.ToMap(new Vector3(corner.x, 0f, corner.y)); return new Vector2(spot.x, spot.z); });
+        if (houses.Any(house => corners.Any(corner => Polygon.Contains(house.Outline, corner)) || house.Outline.Any(corner => Polygon.Contains(corners, corner)))) inHouse++;
+        if (map.roads.Any(road => corners.Any(corner => Gap(MapSource.ToPoints(road.points), corner, false) < road.width / 2))) inRoad++;
+        if (corners.Any(corner => land.GroundHeight(corner.x, corner.y) > temple.Place.y + top)) buried++;
+      }
+    }
+
+    Check(MapPrefabBuilder.Temples.Count == map.temples.Length && inHouse + inRoad + buried == 0, "the " + map.temples.Length + " temples stand free (" + inHouse + " parts in a house, " + inRoad + " on a road, " + buried + " below the ground)");
+  }
+}

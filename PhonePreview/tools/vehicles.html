@@ -164,7 +164,7 @@ function drawAtlas(materials, triangles, size) {
     inside.fillStyle = `#${fill.getHexString()}`;
     inside.fillRect(0, 0, ...box);
     inside.globalCompositeOperation = 'source-over';
-    if (map && (tint || fresh || light !== 1)) repaint(inside, box, tint || fresh, { hue, near, fresh }, light);
+    if (map && (tint || fresh || light !== 1)) takeColourOut(inside, box, tint || fresh, { hue, near, fresh }, light);
     // The edge goes on outwards, so that no other colour shines in from afar.
     for (let i = -Margin; i <= Margin; i++) for (let k = -Margin; k <= Margin; k++) if (Math.abs(i) === Margin || Math.abs(k) === Margin || (i % 2 === 0 && k % 2 === 0)) context.drawImage(cell, at[0] + i, at[1] + k);
     context.drawImage(cell, at[0], at[1]);
@@ -204,7 +204,7 @@ function toHue(r, g, b) {
 }
 
 /** Takes the colour out of the paint and brings it to an even brightness, because every vehicle gets a paint of its own. `light` makes everything else brighter. */
-function repaint(context, [width, height], tint, paint, brighter) {
+function takeColourOut(context, [width, height], tint, paint, brighter) {
   const image = context.getImageData(0, 0, width, height), { data } = image, light = [], painted = [];
   for (let i = 0; i < data.length; i += 4) {
     if (!tint || (paint.hue && !isPaint(data.subarray(i, i + 3), paint))) {

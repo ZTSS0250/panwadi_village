@@ -42,15 +42,15 @@ namespace Panwadi.EditorTools
 
             Text clock = CreateClock(controls);
             CreateTitleCard(hud.transform);
-            GameObject pausePanel = CreatePausePanel(hud.transform, out Button resume, out Button mainMenu, out Slider sensitivity, out Button time, out Button weather, out Text location, out Button streetView, out Button satellite, out Text attribution);
+            GameObject pausePanel = CreatePausePanel(hud.transform, out Button resume, out Button mainMenu, out Slider sensitivity, out Button time, out Button weather, out Button sound, out Text location, out Button streetView, out Button satellite, out Text attribution);
 
             var input = hud.AddComponent<MobileInputManager>();
             EditorAssets.SetReferences(input, ("joystick", joystick), ("lookArea", lookArea), ("runButton", run), ("jumpButton", jump));
 
             EditorAssets.SetReferences(hud.AddComponent<UIManager>(),
                 ("input", input), ("touchControls", controls.gameObject), ("pausePanel", pausePanel), ("pauseButton", pauseButton),
-                ("resumeButton", resume), ("mainMenuButton", mainMenu), ("sensitivitySlider", sensitivity), ("timeButton", time), ("weatherButton", weather), ("clockLabel", clock), ("locationLabel", location),
-                ("streetViewButton", streetView), ("satelliteButton", satellite), ("attributionLabel", attribution));
+                ("resumeButton", resume), ("mainMenuButton", mainMenu), ("sensitivitySlider", sensitivity), ("timeButton", time), ("weatherButton", weather), ("soundButton", sound),
+                ("clockLabel", clock), ("locationLabel", location), ("streetViewButton", streetView), ("satelliteButton", satellite), ("attributionLabel", attribution));
 
             pausePanel.SetActive(false);
             EditorAssets.SaveAsPrefab(hud, PrefabPath);
@@ -101,7 +101,7 @@ namespace Panwadi.EditorTools
             card.gameObject.SetActive(false);
         }
 
-        static GameObject CreatePausePanel(Transform parent, out Button resume, out Button mainMenu, out Slider sensitivity, out Button time, out Button weather, out Text location, out Button streetView, out Button satellite, out Text attribution)
+        static GameObject CreatePausePanel(Transform parent, out Button resume, out Button mainMenu, out Slider sensitivity, out Button time, out Button weather, out Button sound, out Text location, out Button streetView, out Button satellite, out Text attribution)
         {
             Image panel = UiFactory.CreateImage("PausePanel", parent, null, new Color(0.05f, 0.06f, 0.08f, 0.88f), true);
             panel.rectTransform.Fill();
@@ -117,26 +117,25 @@ namespace Panwadi.EditorTools
             sensitivity = UiFactory.CreateSlider("SensitivitySlider", panel.transform);
             ((RectTransform)sensitivity.transform).Place(Centre, new Vector2(0f, 192f), new Vector2(620f, 50f));
 
-            // UIManager writes on these two what has been chosen.
-            time = CreateHalf("TimeButton", panel.transform, string.Empty, -232f, 86f);
-            weather = CreateHalf("WeatherButton", panel.transform, string.Empty, 232f, 86f);
+            // UIManager writes on these three what has been chosen.
+            time = CreateSmallButton("TimeButton", panel.transform, string.Empty, new Vector2(-334f, 86f), 340f);
+            weather = CreateSmallButton("WeatherButton", panel.transform, string.Empty, new Vector2(40f, 86f), 360f);
+            sound = CreateSmallButton("SoundButton", panel.transform, string.Empty, new Vector2(374f, 86f), 260f);
 
             location = UiFactory.CreateText("Location", panel.transform, string.Empty, 36, UiFactory.SoftWhite);
             location.rectTransform.Place(Centre, new Vector2(0f, -144f), new Vector2(1500f, 60f));
-            streetView = CreateHalf("StreetViewButton", panel.transform, "Real place: Street View", -232f, -240f);
-            satellite = CreateHalf("SatelliteButton", panel.transform, "Real place: satellite", 232f, -240f);
+            streetView = CreateSmallButton("StreetViewButton", panel.transform, "Real place: Street View", new Vector2(-232f, -240f), 440f);
+            satellite = CreateSmallButton("SatelliteButton", panel.transform, "Real place: satellite", new Vector2(232f, -240f), 440f);
 
-            UiFactory.CreateGuessedNote(panel.transform).Place(Centre, new Vector2(0f, -338f), new Vector2(1700f, 60f));
-            attribution = UiFactory.CreateSmallPrint("Attribution", panel.transform, EditorAssets.Load<MapDefinition>(MapPrefabBuilder.DefinitionPath).attribution);
-            attribution.rectTransform.Place(Centre, new Vector2(0f, -423f), new Vector2(1700f, 90f));
+            attribution = UiFactory.CreateSmallPrint(panel.transform, Centre.y, -496f, EditorAssets.Load<MapDefinition>(MapPrefabBuilder.DefinitionPath).attribution);
             return panel.gameObject;
         }
 
-        /// <summary>One of two buttons side by side.</summary>
-        static Button CreateHalf(string name, Transform parent, string label, float x, float y)
+        /// <summary>One of several buttons side by side.</summary>
+        static Button CreateSmallButton(string name, Transform parent, string label, Vector2 position, float width)
         {
             Button button = UiFactory.CreateButton(name, parent, label, UiFactory.Quiet, 34);
-            ((RectTransform)button.transform).Place(Centre, new Vector2(x, y), new Vector2(440f, 100f));
+            ((RectTransform)button.transform).Place(Centre, position, new Vector2(width, 100f));
             return button;
         }
     }

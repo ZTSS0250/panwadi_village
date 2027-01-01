@@ -464,7 +464,7 @@ function birdMesh(model, count) {
   return mesh;
 }
 
-/** Bends the wings. BirdPoses.cs in the Unity project uses the same formulas. */
+/** Bends the wings. Bird.shader in the Unity project uses the same formulas. */
 function birdMaterial({ shoulderAcross, shoulderHeight, joint }) {
   return inAir(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), {
     kind: 'birds', wetting: 0.1,

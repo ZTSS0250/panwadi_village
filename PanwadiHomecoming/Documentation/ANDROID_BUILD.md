@@ -1,6 +1,6 @@
 # Put the game on an Android phone
 
-Without Unity you can already look at the village on a phone: see the [phone preview](../../PhonePreview/README.md). It shows the same map, character and controls, but it is a separate small app and not a build of this project.
+Without Unity you can already look at the village on a phone: see the [phone preview](../../PhonePreview/README.md). It shows the same village with its traffic, sounds and weather, but it is a separate small app and not a build of this project. Both can be installed side by side.
 
 Do [SETUP.md](SETUP.md) first, including **Android Build Support**. Make sure the game runs in the editor.
 
@@ -41,9 +41,14 @@ From January 2027 Google [gradually requires registered developers](https://deve
 | 3 | Walk with the left thumb and look with the right thumb at the same time | Both work together |
 | 4 | Tap run while walking | He runs until you let go of the stick |
 | 5 | Walk through the crowded centre for five minutes | Movement stays smooth and the phone does not get very hot |
-| 6 | Press the home button, then return | The game is paused |
+| 6 | Choose night and rain in the pause menu and stand below a street lamp beside the highway for a minute | The picture still moves smoothly. Nothing in the game asks more of the phone. |
+| 7 | Listen to that once with the phone's speaker and once with headphones | Nothing crackles or drowns everything else. Steps and engines are not late. |
+| 8 | Press the home button, then return | The game is paused. Nothing was heard in between. |
+| 9 | Let him stand for a few minutes and touch nothing | The screen stays on |
 
 To measure the frame rate, open **Window > Analysis > Profiler** in Unity while the game runs on the connected phone, and pick the phone in the list at the top. The goal is 30 to 60 frames per second.
+
+A screen with 90 Hz shows at most 45, and one with 144 Hz at most 48. The game asks for 60 (`TargetFrameRate` in `Assets/Scripts/Core/GameManager.cs`), and Unity goes down to the next number that divides the one of the screen. If you see exactly this number, the phone is fast enough.
 
 ## 5. If it is slow
 
@@ -52,8 +57,19 @@ Change one thing at a time in `Assets/Settings/PanwadiURP`, in this order, then 
 | Setting | Now | Try |
 |---|---|---|
 | Render Scale | 0.9 | 0.75 |
+| Shadows > Soft Shadows | on | off. The edges of the shadows get jagged. |
 | Shadows > Max Distance | 45 | 25 |
+| Lighting > Main Light > Shadow Resolution | 2048 | 1024. This also saves about 6 MB of memory, but the shadows of arms and wheels get blocky. |
 | Anti Aliasing (MSAA) | 2x | Disabled |
+
+Then these numbers in the scripts. Each is a constant at the top of its file:
+
+| Where | Now | Try |
+|---|---|---|
+| `DetailDistance` in `Scripts/Vehicle/VehicleRenderer.cs`: up to where vehicles have all their triangles | 38 m | 25 |
+| `DetailDistance` in `Scripts/Environment/PeopleManager.cs`: the same for people | 17 m | 10 |
+| `MostDrops` in `Scripts/Environment/Rain.cs`, if it is only slow in the rain | 700 | 400 |
+| `LightCount` in `Scripts/Environment/NightLights.cs`, if it is only slow at night. Give **Additional Lights > Per Object Limit** in `PanwadiURP` the same number. | 4 | 2 |
 
 After that, open the prefab `Assets/Prefabs/Environment/PanwadiMap`, select `Ground`, open the gear tab of its Terrain component and raise **Pixel Error** from 5 to 8. With higher values the ground covers distant roads. Rebuilding the map resets this value. To keep it, change `heightmapPixelError` in `Assets/Editor/MapPrefabBuilder.cs`.
 
@@ -71,7 +87,7 @@ After that, open the prefab `Assets/Prefabs/Environment/PanwadiMap`, select `Gro
 Do this only when the game is ready to share.
 
 1. In **Edit > Project Settings > Player > Publishing Settings** create a keystore and a key. Keep the file and its password outside the project and make a backup. If you lose them, you may not be able to update the published game.
-2. Set **Version** and raise **Bundle Version Code** by one for each release.
+2. Raise `bundleVersion` and `bundleVersionCode` in `Assets/Editor/ProjectConfigurator.cs` for each release. Numbers that you type into the Player settings are lost at the next **Panwadi > Set Up Project**.
 3. In **File > Build Profiles** untick **Development Build**. For the Play Store tick **Build App Bundle**.
 4. Build from that window. The **Panwadi** menu always makes a test build.
 5. Check the last part of [ASSET_LICENSES.md](ASSET_LICENSES.md).

@@ -1,5 +1,5 @@
 // What he hears: engines, horns, rain and thunder, insects, birds, dogs, temple bells and his own steps.
-// How loud and how often stands in Assets/Settings/soundscape.json of the Unity project, where SoundManager.cs follows the same rules.
+// How loud and how often stands in Assets/Settings/soundscape.json of the Unity project, where AudioManager.cs follows the same rules.
 // All recordings lie one after the other in sounds.ogg, and sounds.json tells where each one is. tools/sounds.mjs has cut them.
 import { clamp } from './motion.js';
 

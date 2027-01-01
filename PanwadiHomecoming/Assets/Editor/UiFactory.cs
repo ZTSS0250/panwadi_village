@@ -15,7 +15,7 @@ namespace Panwadi.EditorTools
         public static readonly Color SoftWhite = new Color(1f, 1f, 1f, 0.85f);
 
         /// <summary>Both menus say what is not real. Keep in step with src/index.html of the phone preview.</summary>
-        const string Guessed = "Guessed or worked out: many lanes and which of them are paved, exact bus stop, number of floors, looks, roofs and doors of houses, power poles and lamps, platforms around trees, kinds of trees";
+        const string Guessed = "Guessed or worked out: many lanes and which of them are paved, exact bus stop, number of floors, looks, roofs and doors of houses, temples and where they stand, traffic, power poles and lamps, platforms around trees, kinds of trees";
         const int UiLayer = 5;
 
         static Font Font => Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -63,6 +63,18 @@ namespace Panwadi.EditorTools
             return rect;
         }
 
+        /// <summary>Nearly as wide as the parent, for texts with more lines on a narrow screen. "y" is the height of its middle above the anchor, which lies in the middle of the width.</summary>
+        public static RectTransform Stretch(this RectTransform rect, float anchor, float y, float height)
+        {
+            const float margin = 0.02f;
+            rect.anchorMin = new Vector2(margin, anchor);
+            rect.anchorMax = new Vector2(1f - margin, anchor);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(0f, y);
+            rect.sizeDelta = new Vector2(0f, height);
+            return rect;
+        }
+
         public static Image CreateImage(string name, Transform parent, Sprite sprite, Color color, bool touchable)
         {
             var image = CreateRect(name, parent).gameObject.AddComponent<Image>();
@@ -85,11 +97,25 @@ namespace Panwadi.EditorTools
             return text;
         }
 
-        /// <summary>Small print over the whole width.</summary>
-        public static Text CreateSmallPrint(string name, Transform parent, string content) => CreateText(name, parent, content, 24, new Color(1f, 1f, 1f, 0.6f));
+        /// <summary>The small print of both menus: what is guessed, and below that who made the map.</summary>
+        /// <param name="anchor">0 is the lower edge of the parent, 1 the upper one.</param>
+        /// <param name="bottom">Height of its lower end above the anchor.</param>
+        /// <returns>The text about the map.</returns>
+        public static Text CreateSmallPrint(Transform parent, float anchor, float bottom, string attribution)
+        {
+            // A line is 28 units high. On a 4:3 screen the first text has two of them and the second one four.
+            const float guessedHeight = 60f, attributionHeight = 116f, gap = 10f;
+            CreateLines("Guessed", Guessed, bottom + attributionHeight + gap, guessedHeight);
+            return CreateLines("Attribution", attribution, bottom, attributionHeight);
 
-        /// <summary>Says which parts of the village are guesses. Two lines.</summary>
-        public static RectTransform CreateGuessedNote(Transform parent) => CreateSmallPrint("Guessed", parent, Guessed).rectTransform;
+            Text CreateLines(string name, string content, float from, float height)
+            {
+                Text text = CreateText(name, parent, content, 24, new Color(1f, 1f, 1f, 0.6f));
+                text.alignment = TextAnchor.UpperCenter;
+                text.rectTransform.Stretch(anchor, from + height * 0.5f, height);
+                return text;
+            }
+        }
 
         public static Button CreateButton(string name, Transform parent, string label, Color color, int labelSize = 42)
         {

@@ -1,5 +1,5 @@
 // Vehicles on the roads: who drives where, keeps a distance, waits at narrow places and stops for people. Only numbers here, vehicles.js draws them.
-// The routes come from Tools/map/traffic.mjs of the Unity project, where TrafficManager.cs follows the same rules.
+// The routes come from Tools/map/traffic.mjs of the Unity project, where Assets/Scripts/Vehicle/Traffic.cs follows the same rules.
 // Lengths are metres, "at" is how far the rear axle has come along the route, sideways is positive to the left.
 import { angleBetween, clamp } from './motion.js';
 

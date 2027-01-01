@@ -23,14 +23,16 @@ namespace Panwadi.EditorTools
             public float HallWidth, HallLength, Stairs;
             /// <summary>0 for a roof of steps, -1 for a flat one.</summary>
             public float DomeRadius;
+            /// <summary>So much light of the bulb in the hall arrives one metre away from it. With more, something close to it would turn white.</summary>
+            public float HallLight;
         }
 
         /// <summary>The kind "wayside" is not in this list: it is so small that it stands on the platform around a tree.</summary>
         static readonly Dictionary<string, Plan> Plans = new Dictionary<string, Plan>
         {
-            ["hall"] = new Plan { Paint = "A", Width = 5f, Length = 8.6f, Shrine = 2.86f, WallHeight = 2.9f, Tower = 4.4f, Layers = 15, HallWidth = 4.2f, HallLength = 4f, Stairs = 1.8f },
-            ["dome"] = new Plan { Paint = "B", Width = 6.4f, Length = 10.6f, Shrine = 3.4f, WallHeight = 3.1f, Tower = 5.6f, Layers = 18, HallWidth = 5.2f, HallLength = 5.2f, Stairs = 2.4f, DomeRadius = 1.95f },
-            ["porch"] = new Plan { Paint = "C", Width = 3.7f, Length = 5f, Shrine = 2.3f, WallHeight = 2.55f, Tower = 2.9f, Layers = 11, HallWidth = 2.7f, HallLength = 1.7f, Stairs = 1.4f, DomeRadius = -1f }
+            ["hall"] = new Plan { Paint = "A", Width = 5f, Length = 8.6f, Shrine = 2.86f, WallHeight = 2.9f, Tower = 4.4f, Layers = 15, HallWidth = 4.2f, HallLength = 4f, Stairs = 1.8f, HallLight = 1.9f },
+            ["dome"] = new Plan { Paint = "B", Width = 6.4f, Length = 10.6f, Shrine = 3.4f, WallHeight = 3.1f, Tower = 5.6f, Layers = 18, HallWidth = 5.2f, HallLength = 5.2f, Stairs = 2.4f, DomeRadius = 1.95f, HallLight = 3.5f },
+            ["porch"] = new Plan { Paint = "C", Width = 3.7f, Length = 5f, Shrine = 2.3f, WallHeight = 2.55f, Tower = 2.9f, Layers = 11, HallWidth = 2.7f, HallLength = 1.7f, Stairs = 1.4f, DomeRadius = -1f, HallLight = 1.6f }
         };
 
         public const string Wayside = "wayside";
@@ -49,6 +51,7 @@ namespace Panwadi.EditorTools
         public readonly MeshBuffer Leaves = new MeshBuffer();
         /// <summary>Bulbs and oil lamps.</summary>
         public readonly MeshBuffer Glass = new MeshBuffer();
+        /// <summary>Unity's light never stands right in the bulb, because there it would turn the ceiling or the floor white.</summary>
         public readonly List<NightLightBuilder.Lamp> Lamps = new List<NightLightBuilder.Lamp>();
         /// <summary>Upright blocks that stop the player and the camera.</summary>
         public readonly List<(List<Vector2> outline, float bottom, float top)> Blocks = new List<(List<Vector2>, float, float)>();
@@ -245,7 +248,7 @@ namespace Panwadi.EditorTools
 
             var bulb = new Vector3(0f, height - 0.16f, front - 0.25f);
             Glass.AddBox(bulb, Vector3.right * 0.03f, Vector3.up * 0.045f, Vector3.forward * 0.03f);
-            Lamps.Add(new NightLightBuilder.Lamp { Position = bulb, Reach = 3.4f });
+            Lamps.Add(new NightLightBuilder.Lamp(bulb, 3.4f, new Vector3(0f, height - 0.65f, Mathf.Lerp(back, front, 0.6f)), 0.5f));
         }
 
         /// <summary>A ledge that follows the steps in the walls.</summary>
@@ -465,7 +468,9 @@ namespace Panwadi.EditorTools
             AppendBell(new Vector3(0f, BeamBottom, front - inset));
             var bulb = new Vector3(0f, slab - 0.08f, centre.z + 0.4f);
             Glass.AddBox(bulb, Vector3.right * 0.034f, Vector3.up * 0.05f, Vector3.forward * 0.034f);
-            Lamps.Add(new NightLightBuilder.Lamp { Position = bulb, Reach = rows > 1 ? 7.5f : 5f });
+            // Below the ceiling, people would walk right through the light and turn white. So it stands inside the roof, and where the hall is too short for that, in front of the roof.
+            var light = new Vector3(0f, slab + SlabHeight * 0.5f, rows > 1 ? centre.z : front + 1.5f);
+            Lamps.Add(new NightLightBuilder.Lamp(bulb, rows > 1 ? 7.5f : 5f, light, plan.HallLight));
 
             // A steel box for gifts beside the door.
             var box = new Vector3(DoorWidth * 0.5f + 0.34f, 0f, back + 0.18f);
@@ -534,7 +539,7 @@ namespace Panwadi.EditorTools
             var lamp = new Vector3(0.02f, sill, halfLength - 0.1f);
             Round(lamp, atlas["brass"], 8, (0.03f, 0f), (0.05f, 0.025f), (0.04f, 0.03f), (0f, 0.02f));
             Glass.AddBox(lamp + Vector3.up * 0.05f, Vector3.right * 0.008f, Vector3.up * 0.022f, Vector3.forward * 0.008f);
-            Lamps.Add(new NightLightBuilder.Lamp { Position = lamp + new Vector3(0f, 0.12f, 0.16f), Reach = 2.6f });
+            Lamps.Add(new NightLightBuilder.Lamp(lamp + new Vector3(0f, 0.12f, 0.16f), 2.6f, new Vector3(0f, 0.4f, halfLength + 0.35f), 0.2f));
 
             Box(new Vector3(0f, height, 0f), width * 1.2f, 0.07f, length * 1.24f, line, atlas["A_paint"], line);
             float top = AppendTower(new Vector3(0f, height + 0.07f, 0f), length * 0.5f, 0.85f, 5, "A");

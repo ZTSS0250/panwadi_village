@@ -21,6 +21,8 @@ namespace Panwadi
         float lastGroundedTime = float.NegativeInfinity;
         Vector3 respawnPosition;
         float respawnHeading;
+        // Metres that somebody else has moved him since the last frame.
+        Vector3 pushed;
 
         /// <summary>Actual horizontal speed after collisions, so the legs stop when a wall stops the player.</summary>
         public float Speed { get; private set; }
@@ -44,9 +46,10 @@ namespace Panwadi
 
             body.Move((planarVelocity + Vector3.up * verticalVelocity) * deltaTime);
 
-            Vector3 actual = body.velocity;
+            Vector3 actual = body.velocity + pushed / deltaTime;
             actual.y = 0f;
             Speed = actual.magnitude;
+            pushed = Vector3.zero;
 
             if (transform.position.y < FallLimit) Teleport(respawnPosition, respawnHeading);
         }
@@ -63,6 +66,15 @@ namespace Panwadi
             verticalVelocity = 0f;
             respawnPosition = position;
             respawnHeading = headingDegrees;
+        }
+
+        /// <summary>Moves the player out of the way of a vehicle, as far as walls let him. It has to come before his own Update.</summary>
+        public void PushAside(Vector3 way)
+        {
+            Vector3 before = transform.position;
+            // Without the push downwards he would count as falling, and could not jump.
+            body.Move(way + Vector3.up * (body.isGrounded ? GroundStick * Time.deltaTime : 0f));
+            pushed += transform.position - before;
         }
 
         Vector3 CameraRelative(Vector2 move)
